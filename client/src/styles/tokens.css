@@ -1,0 +1,86 @@
+@theme {
+  --font-brand: "Syne", "SF Pro Display", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-editorial: "Instrument Serif", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-display: "SF Pro Display", "Segoe UI Variable Display", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans-modern: "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans: var(--font-sans-modern);
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", ui-monospace, monospace;
+}
+
+/* ---------- VIEW TRANSITIONS: CIRCULAR IRIS THEME REVEAL + LUMINOUS WAVEFRONT ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 9999; }
+
+.theme-iris-wave {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 2px solid var(--wave-ring, var(--flame));
+  box-shadow:
+    0 0 28px 2px var(--wave-glow, var(--flame-glow)),
+    inset 0 0 22px 0 var(--wave-glow, var(--flame-glow));
+  will-change: width, height, opacity;
+}
+
+/* ---------- GLOBAL APPEARANCE PRESETS (RADIUS / FONT / SIZE / FX) ---------- */
+:root,
+html[data-radius="refined"] {
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --reg-inset: 9px;
+}
+html[data-radius="sharp"] {
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --reg-inset: -1px;
+}
+html[data-radius="soft"] {
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --reg-inset: 13px;
+}
+
+:root,
+html[data-font-family="modern"] {
+  --font-body: var(--font-sans-modern);
+  --font-heading: var(--font-display);
+}
+html[data-font-family="editorial"] {
+  --font-body: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-heading: "Instrument Serif", "Noto Serif SC", "Songti SC", Georgia, serif;
+}
+html[data-font-family="mono"] {
+  --font-body: var(--font-mono);
+  --font-heading: var(--font-mono);
+}
+
+:root,
+html[data-font-size="md"] {
+  --body-size: 13.5px;
+  --title-scale: 1;
+}
+html[data-font-size="sm"] {
+  --body-size: 12.5px;
+  --title-scale: 0.93;
+}
+html[data-font-size="lg"] {
+  --body-size: 15px;
+  --title-scale: 1.07;
+}
+

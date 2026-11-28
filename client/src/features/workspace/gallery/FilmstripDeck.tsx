@@ -1,0 +1,123 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import type { StateDefinition, StateSlot } from '../../../../../shared'
+import { BrandCardFace, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
+
+export function FilmstripDeck({
+  deckRef,
+  stripRef,
+  edges,
+  orderedDefs,
+  slots,
+  runtimeMedia,
+  activeStateKey,
+  onSyncEdges,
+  onSelectState,
+}: {
+  deckRef: RefObject<HTMLDivElement | null>
+  stripRef: RefObject<HTMLDivElement | null>
+  edges: { left: boolean; right: boolean }
+  orderedDefs: { base: StateDefinition[]; runtime: StateDefinition[]; concept: StateDefinition[]; all: StateDefinition[] }
+  slots: StateSlot[]
+  runtimeMedia: Map<string, RuntimeMediaSource>
+  activeStateKey: string
+  onSyncEdges: () => void
+  onSelectState: (stateKey: string, dir: 'next' | 'prev') => void
+}) {
+  const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const activeIdx = orderedDefs.all.findIndex((d) => d.stateKey === activeStateKey)
+
+  useEffect(() => {
+    const tile = tileRefs.current[activeStateKey]
+    if (tile) {
+      tile.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+      window.setTimeout(onSyncEdges, 340)
+    }
+  }, [activeStateKey, onSyncEdges])
+
+  const renderTile = (def: StateDefinition) => {
+    const slot = slots.find((s) => s.stateKey === def.stateKey)
+    const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
+    const isCfg = def.configurable || def.stateKey === 'base'
+    const rt = def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+    const thumbSource = isCfg ? (sel ? sourceFromAsset(sel) : null) : rt
+    const dotTone = isCfg ? (sel ? 'dot-good' : 'dot-warn') : def.runtimeStateKey ? 'dot-accent' : 'dot-neutral'
+
+    return (
+      <button
+        key={def.stateKey}
+        ref={(el) => {
+          tileRefs.current[def.stateKey] = el
+        }}
+        type="button"
+        className="film-tile"
+        aria-current={activeStateKey === def.stateKey ? 'true' : undefined}
+        onClick={() => {
+          const nextIdx = orderedDefs.all.findIndex((item) => item.stateKey === def.stateKey)
+          onSelectState(def.stateKey, nextIdx > activeIdx ? 'next' : 'prev')
+        }}
+      >
+        <div className="film-thumb">
+          {thumbSource ? (
+            <RuntimeMedia source={thumbSource} mode="still" badge={false} emptyTitle="" />
+          ) : (
+            <div className="film-empty">
+              <BrandCardFace size="xs" muted />
+            </div>
+          )}
+        </div>
+        <div className="film-label">
+          <span className="ellipsis">{def.name}</span>
+          <span className={`film-dot ${dotTone}`} aria-hidden />
+        </div>
+      </button>
+    )
+  }
+
+  return (
+    <div ref={deckRef} className="filmstrip-deck" data-fade-left={edges.left} data-fade-right={edges.right}>
+      <button
+        type="button"
+        className="film-nav-btn film-nav-left"
+        data-available={edges.left ? 'true' : 'false'}
+        disabled={!edges.left}
+        tabIndex={edges.left ? 0 : -1}
+        aria-label="向左翻阅状态胶片"
+        title="向左翻页（支持滚轮）"
+        onClick={() => stripRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}
+      >
+        <Icon name="chevronLeft" size={15} />
+      </button>
+
+      <div
+        ref={stripRef}
+        className="filmstrip"
+        role="navigation"
+        aria-label="全部状态胶片条"
+        onScroll={onSyncEdges}
+      >
+        {orderedDefs.base.map(renderTile)}
+        <span className="film-sep" aria-hidden />
+        {orderedDefs.runtime.map(renderTile)}
+        {orderedDefs.concept.length > 0 ? (
+          <>
+            <span className="film-sep" aria-hidden />
+            {orderedDefs.concept.map(renderTile)}
+          </>
+        ) : null}
+      </div>
+
+      <button
+        type="button"
+        className="film-nav-btn film-nav-right"
+        data-available={edges.right ? 'true' : 'false'}
+        disabled={!edges.right}
+        tabIndex={edges.right ? 0 : -1}
+        aria-label="向右翻阅状态胶片"
+        title="向右翻页（支持滚轮）"
+        onClick={() => stripRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}
+      >
+        <Icon name="chevronRight" size={15} />
+      </button>
+    </div>
+  )
+}

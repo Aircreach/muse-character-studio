@@ -20,3 +20,10 @@ export {
   readRuntimeMedia,
   runtimeAssetsUnavailable,
 } from './local-provider'
+
+export {
+  MuseProviderFactory,
+  defaultMuseProviderFactory,
+  type MuseProviderCreator,
+  type MuseProviderFactoryOptions,
+} from './factory'

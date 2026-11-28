@@ -1,19 +1,50 @@
 <!doctype html>
-<html lang="zh-CN" class="dark" data-theme="blackrock">
+<html
+  lang="zh-CN"
+  class="dark"
+  data-theme="blackrock"
+  data-radius="refined"
+  data-depth="sculpted"
+  data-card-scale="standard"
+  data-font-family="modern"
+  data-font-size="md"
+  data-ambient-fx="on"
+>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
     <title>Muse Character Studio — Aircreach</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Syne:wght@600;700&display=swap"
+    />
     <script>
       try {
+        var doc = document.documentElement;
         var saved = localStorage.getItem('mcs-ui-theme');
         var theme = saved === 'daylight' || saved === 'light'
           ? 'daylight'
           : saved === 'nocturne' || saved === 'dark'
             ? 'nocturne'
             : 'blackrock';
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.classList.toggle('dark', theme !== 'daylight');
+        doc.dataset.theme = theme;
+        doc.classList.toggle('dark', theme !== 'daylight');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'daylight' ? '#FAF8F5' : theme === 'nocturne' ? '#070709' : '#020408');
+
+        var rawPrefs = localStorage.getItem('mcs-ui-prefs');
+        if (rawPrefs) {
+          var p = JSON.parse(rawPrefs);
+          if (p.radius === 'sharp' || p.radius === 'refined' || p.radius === 'soft') doc.dataset.radius = p.radius;
+          if (p.depth === 'flat' || p.depth === 'sculpted' || p.depth === 'deep') doc.dataset.depth = p.depth;
+          if (p.cardScale === 'compact' || p.cardScale === 'standard' || p.cardScale === 'large') doc.dataset.cardScale = p.cardScale;
+          if (p.fontFamily === 'modern' || p.fontFamily === 'editorial' || p.fontFamily === 'mono') doc.dataset.fontFamily = p.fontFamily;
+          if (p.fontSize === 'sm' || p.fontSize === 'md' || p.fontSize === 'lg') doc.dataset.fontSize = p.fontSize;
+          if (typeof p.ambientFx === 'boolean') doc.dataset.ambientFx = p.ambientFx ? 'on' : 'off';
+        }
       } catch {}
     </script>
   </head>

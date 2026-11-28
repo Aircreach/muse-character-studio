@@ -1,0 +1,32 @@
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--bg);
+    scroll-behavior: smooth;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--body-size);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button, [role="button"], summary, label.search-field { cursor: pointer; }
+  input, textarea { caret-color: var(--flame); }
+  ::placeholder { color: var(--ink-3); opacity: 1; }
+  ::selection { background: var(--flame-soft); color: var(--ink); }
+  img, video { user-select: none; }
+  :focus { outline: none; }
+  :focus-visible { outline: 1.5px solid var(--flame); outline-offset: 2px; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+}

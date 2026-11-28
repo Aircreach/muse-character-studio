@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Capabilities, StateDefinition, StateSlot, StudioBackdrop } from '../../../../../shared'
+import { useTheme } from '../../../core/store/theme.store'
+import {
+  BackdropSwitcher,
+  Button,
+  Icon,
+  Segmented,
+  sourceFromAsset,
+  type RuntimeMediaSource,
+} from '../../../ui'
+import { ContactSheetGrid } from './ContactSheetGrid'
+import { FilmstripDeck } from './FilmstripDeck'
+import { LoupeCarousel } from './LoupeCarousel'
+import { StateExifBar } from './StateExifBar'
+import { useLoupeNavigation } from './useLoupeNavigation'
+
+export type GalleryMode = 'loupe' | 'contact'
+
+export function GalleryChapter({
+  profileId,
+  orderedDefs,
+  slots,
+  runtimeMedia,
+  capabilities,
+  galleryMode,
+  onGalleryModeChange,
+  navSuspended,
+  importingBase,
+  onPreview,
+  onSelectAsset,
+  onUpload,
+  onReplace,
+  onImportBase,
+  onGoGenerate,
+}: {
+  profileId: string
+  orderedDefs: { base: StateDefinition[]; runtime: StateDefinition[]; concept: StateDefinition[]; all: StateDefinition[] }
+  slots: StateSlot[]
+  runtimeMedia: Map<string, RuntimeMediaSource>
+  capabilities: Capabilities | null
+  galleryMode: GalleryMode
+  onGalleryModeChange: (mode: GalleryMode) => void
+  navSuspended: boolean
+  importingBase: boolean
+  onPreview: (source: RuntimeMediaSource, label: string) => void
+  onSelectAsset: (stateKey: string, assetId: string) => void
+  onUpload: (stateKey: string) => void
+  onReplace: (stateKey: string) => void
+  onImportBase: () => void
+  onGoGenerate: () => void
+}) {
+  const { dark } = useTheme()
+  const [selectedStateKey, setSelectedStateKey] = useState<string>('idle')
+  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next')
+  const [backdrop, setBackdrop] = useState<StudioBackdrop>(() => (dark ? 'black' : 'white'))
+  const [splitCompare, setSplitCompare] = useState(false)
+  const [filmEdges, setFilmEdges] = useState({ left: false, right: false })
+
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const filmDeckRef = useRef<HTMLDivElement>(null)
+  const filmstripRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setBackdrop(dark ? 'black' : 'white')
+  }, [dark])
+
+  useEffect(() => {
+    setSelectedStateKey('idle')
+    setSplitCompare(false)
+  }, [profileId])
+
+  useEffect(() => {
+    setSplitCompare(false)
+  }, [selectedStateKey])
+
+  const syncFilmEdges = useCallback(() => {
+    const el = filmstripRef.current
+    if (!el) return
+    const left = el.scrollLeft > 6
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 6
+    setFilmEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+  }, [])
+
+  useEffect(() => {
+    if (galleryMode !== 'loupe') return
+    const el = filmstripRef.current
+    if (!el) return
+    syncFilmEdges()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFilmEdges) : null
+    ro?.observe(el)
+    window.addEventListener('resize', syncFilmEdges, { passive: true })
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', syncFilmEdges)
+    }
+  }, [galleryMode, orderedDefs.all.length, profileId, syncFilmEdges])
+
+  const handleSelectState = useCallback((stateKey: string, dir: 'next' | 'prev') => {
+    setSlideDir(dir)
+    setSelectedStateKey(stateKey)
+  }, [])
+
+  useLoupeNavigation({
+    enabled: galleryMode === 'loupe',
+    suspended: navSuspended,
+    splitCompare,
+    defs: orderedDefs.all,
+    selectedStateKey,
+    carouselRef,
+    filmDeckRef,
+    filmstripRef,
+    onSelectState: handleSelectState,
+    onSyncFilmEdges: syncFilmEdges,
+  })
+
+  const resolveStateSource = (def: StateDefinition | null | undefined): RuntimeMediaSource | null => {
+    if (!def) return null
+    const isCfg = Boolean(def.configurable) || def.stateKey === 'base'
+    if (isCfg) {
+      const slot = slots.find((s) => s.stateKey === def.stateKey)
+      const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
+      return sel ? sourceFromAsset(sel) : null
+    }
+    return def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+  }
+
+  const activeDef = orderedDefs.all.find((def) => def.stateKey === selectedStateKey) ?? orderedDefs.all[0]
+  const activeIdx = activeDef ? orderedDefs.all.findIndex((def) => def.stateKey === activeDef.stateKey) : 0
+  const prevDef = activeIdx > 0 ? orderedDefs.all[activeIdx - 1] : null
+  const nextDef = activeIdx < orderedDefs.all.length - 1 ? orderedDefs.all[activeIdx + 1] : null
+  const activeSlot = slots.find((s) => s.stateKey === activeDef?.stateKey)
+  const activeSlotSelected = activeSlot?.assets.find((a) => a.isSelected) ?? activeSlot?.assets[0]
+  const activeIsConfigurable = Boolean(activeDef?.configurable) || activeDef?.stateKey === 'base'
+  const activeRuntimeSource = activeDef?.runtimeStateKey ? runtimeMedia.get(activeDef.runtimeStateKey) ?? null : null
+  const activeLoupeSource = resolveStateSource(activeDef)
+
+  const activeEmpty = activeIsConfigurable
+    ? { title: '尚未配置基础形象', note: '上传图片/视频，或一键导入内置运行时原图。', icon: 'image' as const }
+    : activeDef?.runtimeStateKey
+      ? { title: '暂无运行时画面', note: '将真实媒体放入 server/data/runtime-media/ 后自动展示。', icon: 'film' as const }
+      : { title: '非独立运行时槽位', note: '由 Muse 内部动画派生，无独立媒体文件。', icon: 'layers' as const }
+
+  return (
+    <div key={galleryMode} className="gallery-mode-stage" data-mode={galleryMode}>
+      {galleryMode === 'loupe' && activeDef ? (
+        <div className="stack" style={{ gap: 16 }}>
+          <div className="loupe-bar">
+            <Segmented
+              ariaLabel="切换浏览模式"
+              value={galleryMode}
+              onChange={(v) => onGalleryModeChange(v as GalleryMode)}
+              options={[
+                { value: 'loupe', label: '大图浏览' },
+                { value: 'contact', label: '网格总览', icon: 'grid' },
+              ]}
+            />
+
+            <div className="loupe-bar-right">
+              {!activeIsConfigurable ? (
+                <Button
+                  variant={splitCompare ? 'accent' : 'outline'}
+                  size="sm"
+                  onClick={() => setSplitCompare((v) => !v)}
+                >
+                  <Icon name="compare" size={13} />
+                  {splitCompare ? '退出对比' : '对比视图'}
+                </Button>
+              ) : null}
+
+              {activeLoupeSource ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onPreview(activeLoupeSource, `${activeDef.name} · ${activeLoupeSource.label}`)}
+                >
+                  <Icon name="expand" size={13} />
+                  全屏预览
+                </Button>
+              ) : null}
+
+              <BackdropSwitcher value={backdrop} onChange={setBackdrop} />
+            </div>
+          </div>
+
+          <LoupeCarousel
+            carouselRef={carouselRef}
+            backdrop={backdrop}
+            splitCompare={splitCompare}
+            slideDir={slideDir}
+            activeDef={activeDef}
+            activeIdx={activeIdx}
+            totalCount={orderedDefs.all.length}
+            activeIsConfigurable={activeIsConfigurable}
+            activeLoupeSource={activeLoupeSource}
+            activeLocalSource={activeSlotSelected ? sourceFromAsset(activeSlotSelected) : null}
+            activeRuntimeSource={activeRuntimeSource}
+            activeEmpty={activeEmpty}
+            prevDef={prevDef}
+            nextDef={nextDef}
+            prevSource={resolveStateSource(prevDef)}
+            nextSource={resolveStateSource(nextDef)}
+            onSelectState={handleSelectState}
+            onPreview={onPreview}
+          />
+
+          <FilmstripDeck
+            deckRef={filmDeckRef}
+            stripRef={filmstripRef}
+            edges={filmEdges}
+            orderedDefs={orderedDefs}
+            slots={slots}
+            runtimeMedia={runtimeMedia}
+            activeStateKey={activeDef.stateKey}
+            onSyncEdges={syncFilmEdges}
+            onSelectState={handleSelectState}
+          />
+
+          <StateExifBar
+            def={activeDef}
+            slot={activeSlot}
+            selectedAsset={activeSlotSelected}
+            isConfigurable={activeIsConfigurable}
+            loupeSource={activeLoupeSource}
+            capabilities={capabilities}
+            importingBase={importingBase}
+            onSelectAsset={onSelectAsset}
+            onUpload={onUpload}
+            onReplace={onReplace}
+            onImportBase={onImportBase}
+            onGoGenerate={onGoGenerate}
+          />
+        </div>
+      ) : (
+        <ContactSheetGrid
+          orderedDefs={orderedDefs}
+          slots={slots}
+          runtimeMedia={runtimeMedia}
+          capabilities={capabilities}
+          onSwitchMode={onGalleryModeChange}
+          onPreview={onPreview}
+          onSelectAsset={onSelectAsset}
+          onUpload={onUpload}
+          onReplace={onReplace}
+          onGoGenerate={onGoGenerate}
+        />
+      )}
+    </div>
+  )
+}

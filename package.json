@@ -30,6 +30,7 @@
     "dev:full": "bun run server/dev-full.ts",
     "lint:css": "echo 'Tailwind v4 is compiled by @tailwindcss/vite; run bun run build to validate theme.css'",
     "preview": "vite preview",
+    "test": "bun test",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.server.json --noEmit"
   },
   "type": "module",

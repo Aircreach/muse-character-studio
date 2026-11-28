@@ -8,11 +8,10 @@
 // 3. getCapabilities() 是能力矩阵的唯一事实来源，前端与核心业务层按其返回值动态适配。
 // 4. 任何依托 Muse 但本地不可用的能力，必须抛出带 [MUSE_DEPENDENT] 前缀的错误或返回 warning，绝不伪造。
 
-import type { Capabilities, RuntimeAssetsResult } from '../../../client/src/shared'
+import { RUNTIME_BASE_MD5, type Capabilities, type RuntimeAssetsResult } from '../../../../shared'
 
 export const MUSE_DEPENDENT_CODE = 'MUSE_DEPENDENT'
-
-export const RUNTIME_BASE_MD5 = '2fb6bdc0c46ff85bdc77bc6285d26d9d'
+export { RUNTIME_BASE_MD5 }
 export const RUNTIME_BASE_HINT =
   '本地没有 base.webp：client/src/assets/runtime/ 下只有说明、没有大图。' +
   '已知同字节副本在 ~/workspace/reverse-test/v1-exact.webp（MD5 2fb6bdc0c46ff85bdc77bc6285d26d9d，1600×1600，164690 字节），' +

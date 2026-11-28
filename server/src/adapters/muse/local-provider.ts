@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { RuntimeAssetsResult, RuntimeMediaItem } from '../../../client/src/shared'
+import type { RuntimeAssetsResult, RuntimeMediaItem } from '../../../../shared'
 import {
   MuseDependentError,
   RUNTIME_BASE_HINT,

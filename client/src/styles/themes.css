@@ -1,0 +1,204 @@
+/* ---------- THEME 1: DAYLIGHT (Museum Rag Paper Art Gallery) ---------- */
+:root,
+html[data-theme="daylight"] {
+  color-scheme: light;
+
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-ui: 190ms;
+  --dur-overlay: 260ms;
+  --dur-exit: 150ms;
+
+  --bg: #f5f3ef;
+  --bg-stage: #fbfaf7;
+  --surface-card: #ffffff;
+  --bg-matte: #eeebe5;
+  --bg-elevated: #faf8f5;
+  --bg-glass: rgba(251, 250, 247, 0.84);
+  --bg-hover: rgba(17, 18, 20, 0.045);
+
+  --ink: #111214;
+  --ink-2: #4b4f58;
+  --ink-3: #7d818c;
+  --ink-ghost: rgba(17, 18, 20, 0.036);
+
+  --line: rgba(17, 18, 20, 0.095);
+  --line-strong: rgba(17, 18, 20, 0.2);
+  --rim-top: rgba(255, 255, 255, 0.92);
+
+  --action: #141619;
+  --action-hover: #292d35;
+  --action-ink: #fdfcfa;
+
+  --flame: #1456e0;
+  --flame-hover: #0e44b8;
+  --flame-soft: rgba(20, 86, 224, 0.085);
+  --flame-border: rgba(20, 86, 224, 0.34);
+  --flame-text: #114ac2;
+  --flame-glow: rgba(20, 86, 224, 0.18);
+
+  --good: #0d7446;
+  --good-soft: rgba(13, 116, 70, 0.1);
+  --warn: #9b6007;
+  --warn-soft: rgba(155, 96, 7, 0.11);
+  --bad: #c4271a;
+  --bad-soft: rgba(196, 39, 26, 0.1);
+
+  --floor-line: rgba(17, 18, 20, 0.075);
+  --floor-check: rgba(17, 18, 20, 0.02);
+  --horizon-glow: rgba(20, 86, 224, 0.12);
+  --scrim: rgba(14, 15, 18, 0.42);
+  --scrim-soft: rgba(14, 15, 18, 0.16);
+  --lightbox-bg: rgba(246, 244, 240, 0.96);
+  --grain-opacity: 0.016;
+
+  /* Sculpted Elevation Shadows (Daylight) */
+  --shadow-btn: 0 1px 2px rgba(17, 18, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --shadow-card: 0 1px 2px rgba(17, 18, 20, 0.05), 0 10px 24px -10px rgba(17, 18, 20, 0.11), inset 0 1px 0 var(--rim-top);
+  --shadow-card-hover: 0 4px 10px rgba(17, 18, 20, 0.07), 0 22px 42px -14px rgba(17, 18, 20, 0.19), inset 0 1px 0 var(--rim-top);
+  --shadow-stage: 0 2px 6px rgba(17, 18, 20, 0.05), 0 18px 40px -16px rgba(17, 18, 20, 0.14), inset 0 1px 0 var(--rim-top);
+  --shadow-float: 0 10px 24px -6px rgba(17, 18, 20, 0.12), 0 28px 60px -16px rgba(17, 18, 20, 0.22), inset 0 1px 0 var(--rim-top);
+  --card-lift: -2px;
+}
+
+/* ---------- THEME 2: NOCTURNE (Leica Silver-Gelatin Darkroom) ---------- */
+html[data-theme="nocturne"] {
+  color-scheme: dark;
+
+  --bg: #070709;
+  --bg-stage: #000000;
+  --surface-card: #121216;
+  --bg-matte: #0c0c10;
+  --bg-elevated: #17171c;
+  --bg-glass: rgba(12, 12, 16, 0.82);
+  --bg-hover: rgba(239, 236, 230, 0.065);
+
+  --ink: #efece6;
+  --ink-2: #b0aa9f;
+  --ink-3: #746e66;
+  --ink-ghost: rgba(239, 236, 230, 0.042);
+
+  --line: rgba(239, 236, 230, 0.11);
+  --line-strong: rgba(239, 236, 230, 0.23);
+  --rim-top: rgba(255, 246, 232, 0.11);
+
+  --action: #efece6;
+  --action-hover: #ffffff;
+  --action-ink: #070709;
+
+  /* Leica Darkroom Safelight Tungsten Gold */
+  --flame: #d4a76a;
+  --flame-hover: #e5bd85;
+  --flame-soft: rgba(212, 167, 106, 0.13);
+  --flame-border: rgba(212, 167, 106, 0.44);
+  --flame-text: #e6c493;
+  --flame-glow: rgba(212, 167, 106, 0.28);
+
+  --good: #72cfa1;
+  --good-soft: rgba(34, 152, 99, 0.18);
+  --warn: #efc069;
+  --warn-soft: rgba(204, 143, 30, 0.18);
+  --bad: #ff8a80;
+  --bad-soft: rgba(217, 65, 52, 0.18);
+
+  --floor-line: rgba(239, 236, 230, 0.085);
+  --floor-check: rgba(212, 167, 106, 0.025);
+  --horizon-glow: rgba(212, 167, 106, 0.18);
+  --scrim: rgba(0, 0, 0, 0.76);
+  --scrim-soft: rgba(0, 0, 0, 0.32);
+  --lightbox-bg: rgba(6, 6, 8, 0.97);
+  --grain-opacity: 0.03;
+
+  --shadow-btn: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.52), 0 14px 32px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 var(--rim-top);
+  --shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.62), 0 24px 48px -12px rgba(0, 0, 0, 0.92), 0 0 30px -10px var(--flame-glow), inset 0 1px 0 var(--rim-top);
+  --shadow-stage: 0 4px 12px rgba(0, 0, 0, 0.55), 0 24px 52px -16px rgba(0, 0, 0, 0.88), inset 0 1px 0 var(--rim-top);
+  --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.65), 0 32px 72px -16px rgba(0, 0, 0, 0.94), inset 0 1px 0 var(--rim-top);
+  --card-lift: -2px;
+}
+
+/* ---------- THEME 3: AIRCREACH ★ [BLACK ROCK] (Signature Brand World) ---------- */
+html[data-theme="blackrock"] {
+  color-scheme: dark;
+
+  --bg: #03050a;
+  --bg-stage: #000000;
+  --surface-card: #0b1019;
+  --bg-matte: #070b12;
+  --bg-elevated: #101724;
+  --bg-glass: rgba(6, 10, 18, 0.8);
+  --bg-hover: rgba(0, 184, 255, 0.085);
+
+  --ink: #f4f7fb;
+  --ink-2: #a8b7cf;
+  --ink-3: #687893;
+  --ink-ghost: rgba(0, 184, 255, 0.058);
+
+  --line: rgba(226, 240, 255, 0.11);
+  --line-strong: rgba(0, 184, 255, 0.36);
+  --rim-top: rgba(164, 228, 255, 0.14);
+
+  --action: #f4f7fb;
+  --action-hover: #00b8ff;
+  --action-ink: #020408;
+
+  /* Original Black★Rock Shooter Electric Azure-Cyan Flame */
+  --flame: #00b8ff;
+  --flame-hover: #47d1ff;
+  --flame-soft: rgba(0, 184, 255, 0.14);
+  --flame-border: rgba(0, 184, 255, 0.48);
+  --flame-text: #66d7ff;
+  --flame-glow: rgba(0, 184, 255, 0.36);
+
+  --good: #3ee6a8;
+  --good-soft: rgba(34, 184, 128, 0.16);
+  --warn: #f5c45e;
+  --warn-soft: rgba(220, 160, 40, 0.16);
+  --bad: #ff7a78;
+  --bad-soft: rgba(235, 68, 68, 0.18);
+
+  --floor-line: rgba(0, 184, 255, 0.19);
+  --floor-check: rgba(244, 247, 251, 0.044);
+  --horizon-glow: rgba(0, 184, 255, 0.28);
+  --scrim: rgba(2, 4, 8, 0.78);
+  --scrim-soft: rgba(2, 6, 14, 0.34);
+  --lightbox-bg: rgba(2, 4, 8, 0.97);
+  --grain-opacity: 0.028;
+
+  --shadow-btn: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.58), 0 16px 34px -10px rgba(0, 4, 14, 0.88), inset 0 1px 0 var(--rim-top);
+  --shadow-card-hover: 0 8px 18px rgba(0, 0, 0, 0.68), 0 26px 52px -12px rgba(0, 6, 20, 0.95), 0 0 32px -10px var(--flame-glow), inset 0 1px 0 var(--rim-top);
+  --shadow-stage: 0 4px 14px rgba(0, 0, 0, 0.6), 0 26px 54px -16px rgba(0, 6, 18, 0.92), inset 0 1px 0 var(--rim-top);
+  --shadow-float: 0 14px 32px rgba(0, 0, 0, 0.72), 0 34px 76px -16px rgba(0, 8, 24, 0.96), inset 0 1px 0 var(--rim-top);
+  --card-lift: -2px;
+}
+
+/* ---------- DEPTH PRESET OVERRIDES (FLAT / SCULPTED / DEEP) ---------- */
+html[data-depth="flat"] {
+  --shadow-btn: none;
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-stage: none;
+  --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.24);
+  --card-lift: 0px;
+}
+html[data-depth="deep"][data-theme="daylight"] {
+  --shadow-card: 0 2px 4px rgba(17, 18, 20, 0.07), 0 16px 36px -12px rgba(17, 18, 20, 0.18), inset 0 1px 0 var(--rim-top);
+  --shadow-card-hover: 0 8px 18px rgba(17, 18, 20, 0.1), 0 32px 60px -14px rgba(17, 18, 20, 0.26), inset 0 1px 0 var(--rim-top);
+  --shadow-stage: 0 6px 14px rgba(17, 18, 20, 0.08), 0 28px 56px -16px rgba(17, 18, 20, 0.2), inset 0 1px 0 var(--rim-top);
+  --card-lift: -3px;
+}
+html[data-depth="deep"][data-theme="blackrock"],
+html[data-depth="deep"][data-theme="nocturne"] {
+  --shadow-card: 0 4px 10px rgba(0, 0, 0, 0.7), 0 22px 46px -10px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.03), inset 0 1px 0 var(--rim-top);
+  --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.8), 0 34px 68px -12px rgba(0, 0, 0, 0.98), 0 0 42px -8px var(--flame-glow), inset 0 1px 0 var(--rim-top);
+  --shadow-stage: 0 8px 20px rgba(0, 0, 0, 0.75), 0 34px 68px -14px rgba(0, 0, 0, 0.96), inset 0 1px 0 var(--rim-top);
+  --card-lift: -3px;
+}
+
+html[data-ambient-fx="off"] .muse-grain { opacity: 0; }
+html[data-ambient-fx="off"] .perspective-floor,
+html[data-ambient-fx="off"] .stage-flame-halo { animation: none; }
+

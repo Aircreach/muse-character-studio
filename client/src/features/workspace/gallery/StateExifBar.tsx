@@ -1,0 +1,115 @@
+import type { Capabilities, SlotAsset, StateDefinition, StateSlot } from '../../../../../shared'
+import { Badge, Button, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
+
+export function StateExifBar({
+  def,
+  slot,
+  selectedAsset,
+  isConfigurable,
+  loupeSource,
+  capabilities,
+  importingBase,
+  onSelectAsset,
+  onUpload,
+  onReplace,
+  onImportBase,
+  onGoGenerate,
+}: {
+  def: StateDefinition
+  slot: StateSlot | undefined
+  selectedAsset: SlotAsset | undefined
+  isConfigurable: boolean
+  loupeSource: RuntimeMediaSource | null
+  capabilities: Capabilities | null
+  importingBase: boolean
+  onSelectAsset: (stateKey: string, assetId: string) => void
+  onUpload: (stateKey: string) => void
+  onReplace: (stateKey: string) => void
+  onImportBase: () => void
+  onGoGenerate: () => void
+}) {
+  return (
+    <div className="state-exif-bar">
+      <div className="stack-sm">
+        <div className="cluster">
+          {isConfigurable ? (
+            <Badge tone="accent">基础形象</Badge>
+          ) : def.runtimeStateKey ? (
+            <Badge tone="good">动态状态</Badge>
+          ) : (
+            <Badge>扩展状态</Badge>
+          )}
+          <span className="mono">
+            {def.stateKey} // {capabilities?.mode ?? 'shared_base'}
+          </span>
+        </div>
+        <h2 className="panel-title">{def.name}</h2>
+        <p className="prose">{def.description}</p>
+
+        {isConfigurable && slot && slot.assets.length > 1 ? (
+          <div className="stack-sm" style={{ marginTop: 6 }}>
+            <span className="meta">切换此槽位已选素材</span>
+            <div className="thumb-strip">
+              {slot.assets.map((a) => (
+                <button
+                  key={a.linkId}
+                  type="button"
+                  className="thumb"
+                  aria-pressed={a.isSelected}
+                  aria-label={`选用素材 ${a.filePath}`}
+                  onClick={() => onSelectAsset(def.stateKey, a.id)}
+                >
+                  <RuntimeMedia source={sourceFromAsset(a)} mode="still" badge={false} emptyTitle="" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="stack-sm">
+        <dl className="tech-grid">
+          <div>
+            <dt>媒体来源</dt>
+            <dd>{loupeSource?.label ?? '无画面'}</dd>
+          </div>
+          <div>
+            <dt>本地槽位素材</dt>
+            <dd className="mono">
+              {slot?.assets.length ?? 0} 项
+              {selectedAsset?.sha256 ? ` · SHA256 ${selectedAsset.sha256.slice(0, 10)}…` : ''}
+            </dd>
+          </div>
+        </dl>
+
+        {isConfigurable ? (
+          <div className="action-row" style={{ marginTop: 8 }}>
+            <Button variant="primary" size="sm" onClick={() => onUpload(def.stateKey)}>
+              <Icon name="upload" size={14} />
+              上传素材
+            </Button>
+            {!selectedAsset && def.stateKey === 'base' ? (
+              <Button variant="outline" size="sm" disabled={importingBase} onClick={onImportBase}>
+                <Icon name="image" size={14} />
+                {importingBase ? '导入中…' : '导入运行时原图'}
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={onGoGenerate}>
+              <Icon name="spark" size={14} />
+              前往生成
+            </Button>
+            {selectedAsset ? (
+              <Button variant="ghost" size="sm" onClick={() => onReplace(def.stateKey)}>
+                替换
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="meta" style={{ marginTop: 6 }}>
+            此状态由 Muse 运行时自动驱动或派生，只读展示。支持鼠标滚轮、键盘 ← / → 或点击堆叠图快速切换，点击画面开启光学灯箱。
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
