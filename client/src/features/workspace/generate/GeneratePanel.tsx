@@ -3,6 +3,7 @@ import { LIMITS, type GenerationCandidate, type StateDefinition } from '../../..
 import { useDraft } from '../../../core/hooks/useDraft'
 import {
   Badge,
+  BrandCardSpinner,
   Button,
   EmptyState,
   Field,
@@ -77,7 +78,7 @@ export function GeneratePanel({
             <TextArea
               maxLength={LIMITS.GENERATE_BRIEF_MAX}
               rows={2}
-              placeholder="例如：保持纯白柔光背景，禁止更改黑色长发与右眼蓝焰"
+              placeholder="例如：保持纯白柔光背景，禁止更改黑色双马尾与左眼蓝焰"
               value={brief.value.extra}
               onChange={(e) => brief.setValue({ ...brief.value, extra: e.target.value })}
             />
@@ -86,15 +87,15 @@ export function GeneratePanel({
           <div className="split">
             <Button
               variant="accent"
-              disabled={generating}
+              loading={generating}
               onClick={() => {
                 void onGenerate(stateKey, brief.value.stateBrief, brief.value.extra)
                   .then(() => brief.clear())
                   .catch(() => undefined)
               }}
             >
-              <Icon name="spark" size={15} />
-              {generating ? '生成中…' : '开始生成候选'}
+              {!generating ? <Icon name="spark" size={15} /> : null}
+              {generating ? '正在推演生成…' : '开始生成候选'}
             </Button>
             <span className="meta">草稿按状态独立保存，失败时自动保留以便调整重试。</span>
           </div>
@@ -110,7 +111,7 @@ export function GeneratePanel({
           <span className="mono">{candidates.length} 个候选</span>
         </div>
 
-        {candidates.length === 0 ? (
+        {candidates.length === 0 && !generating ? (
           <EmptyState
             icon="spark"
             title="暂无待审核候选"
@@ -118,6 +119,19 @@ export function GeneratePanel({
           />
         ) : (
           <div className="gallery-grid">
+            {generating ? (
+              <article className="forge-loading-card" role="status" aria-live="polite">
+                <span className="forge-scan-beam" aria-hidden />
+                <BrandCardSpinner size="md" />
+                <h3 className="forge-title">正在合成「{stateKey}」候选形象</h3>
+                <p className="forge-sub">SYNTHESIZING // 融合人格与视觉约束</p>
+                <div className="loading-dots" aria-hidden>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </article>
+            ) : null}
             {candidates.map((c) => {
               const candidateSource: RuntimeMediaSource | null = c.url
                 ? { kind: 'image', url: c.url, label: '生成候选 · 待审核', alt: `生成候选 ${c.stateKey}` }

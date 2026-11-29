@@ -1,53 +1,107 @@
 // client/src/ui/media/VideoTransportDock.tsx — Custom frosted-glass studio video transport controls.
+// Isolates live playback timecode & progress scrubber via direct DOM refs + FrameScheduler,
+// so video playback never triggers React re-renders on the parent PreviewDialog.
 
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { frameScheduler } from '../../core/motion'
 import { formatTimecode } from '../../core/utils/format'
 import { Icon } from '../icons'
 
-export function VideoTransportDock({
+export const VideoTransportDock = memo(function VideoTransportDock({
+  videoRef,
   playing,
   muted,
   looping,
   playbackRate,
-  currentTime,
-  duration,
   onTogglePlay,
-  onSeekFraction,
   onCycleSpeed,
   onToggleLoop,
   onToggleMute,
-  onScrubStart,
-  onScrubEnd,
 }: {
+  videoRef: RefObject<HTMLVideoElement | null>
   playing: boolean
   muted: boolean
   looping: boolean
   playbackRate: number
-  currentTime: number
-  duration: number
   onTogglePlay: () => void
-  onSeekFraction: (fraction: number) => void
   onCycleSpeed: () => void
   onToggleLoop: () => void
   onToggleMute: () => void
-  onScrubStart: () => void
-  onScrubEnd: () => void
 }) {
   const timelineRef = useRef<HTMLDivElement>(null)
+  const fillRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLSpanElement>(null)
+  const currentTimeRef = useRef<HTMLSpanElement>(null)
+  const durationRef = useRef<HTMLSpanElement>(null)
   const scrubbingRef = useRef(false)
+  const rectRef = useRef<DOMRect | null>(null)
+
+  const syncDom = (cur: number, dur: number) => {
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0
+    if (fillRef.current) fillRef.current.style.transform = `scaleX(${(pct / 100).toFixed(4)})`
+    if (thumbRef.current) thumbRef.current.style.left = `${pct.toFixed(2)}%`
+    if (currentTimeRef.current) currentTimeRef.current.textContent = formatTimecode(cur)
+    if (durationRef.current) durationRef.current.textContent = formatTimecode(dur)
+    if (timelineRef.current) {
+      timelineRef.current.setAttribute('aria-valuemax', String(Math.round(dur)))
+      timelineRef.current.setAttribute('aria-valuenow', String(Math.round(cur)))
+    }
+  }
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+
+    const syncFromVideo = () => {
+      if (scrubbingRef.current) return
+      const dur = Number.isFinite(video.duration) ? video.duration : 0
+      syncDom(video.currentTime || 0, dur)
+    }
+
+    syncFromVideo()
+    video.addEventListener('loadedmetadata', syncFromVideo)
+    video.addEventListener('seeked', syncFromVideo)
+    video.addEventListener('timeupdate', syncFromVideo)
+
+    const task = frameScheduler.register(
+      () => {
+        if (!playing || video.paused || scrubbingRef.current) return false
+        syncFromVideo()
+        return true
+      },
+      { minIntervalMs: 33 },
+    )
+
+    if (playing) task.wake()
+
+    return () => {
+      video.removeEventListener('loadedmetadata', syncFromVideo)
+      video.removeEventListener('seeked', syncFromVideo)
+      video.removeEventListener('timeupdate', syncFromVideo)
+      task.dispose()
+    }
+  }, [playing, videoRef])
+
+  const seekFraction = (fraction: number) => {
+    const v = videoRef.current
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return
+    const clamped = Math.min(1, Math.max(0, fraction))
+    const target = clamped * v.duration
+    v.currentTime = target
+    syncDom(target, v.duration)
+  }
 
   const updateScrubFromClientX = (clientX: number) => {
-    const el = timelineRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    if (rect.width <= 0) return
-    onSeekFraction((clientX - rect.left) / rect.width)
+    const rect = rectRef.current ?? timelineRef.current?.getBoundingClientRect() ?? null
+    if (!rect || rect.width <= 0) return
+    rectRef.current = rect
+    seekFraction((clientX - rect.left) / rect.width)
   }
 
   const onScrubDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.stopPropagation()
     scrubbingRef.current = true
-    onScrubStart()
+    rectRef.current = timelineRef.current?.getBoundingClientRect() ?? null
     e.currentTarget.setPointerCapture(e.pointerId)
     updateScrubFromClientX(e.clientX)
   }
@@ -60,10 +114,8 @@ export function VideoTransportDock({
   const onScrubUp = () => {
     if (!scrubbingRef.current) return
     scrubbingRef.current = false
-    onScrubEnd()
+    rectRef.current = null
   }
-
-  const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
 
   return (
     <div
@@ -84,9 +136,9 @@ export function VideoTransportDock({
       </button>
 
       <span className="video-timecode">
-        {formatTimecode(currentTime)}
+        <span ref={currentTimeRef}>0:00</span>
         <span className="video-time-sep">/</span>
-        {formatTimecode(duration)}
+        <span ref={durationRef}>0:00</span>
       </span>
 
       <div
@@ -96,25 +148,27 @@ export function VideoTransportDock({
         tabIndex={0}
         aria-label="播放进度"
         aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(currentTime)}
+        aria-valuemax={0}
+        aria-valuenow={0}
         onPointerDown={onScrubDown}
         onPointerMove={onScrubMove}
         onPointerUp={onScrubUp}
         onPointerCancel={onScrubUp}
         onKeyDown={(e) => {
+          const v = videoRef.current
+          if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return
           if (e.key === 'ArrowRight') {
             e.preventDefault()
-            onSeekFraction(duration > 0 ? (currentTime + 0.5) / duration : 0)
+            seekFraction((v.currentTime + 0.5) / v.duration)
           } else if (e.key === 'ArrowLeft') {
             e.preventDefault()
-            onSeekFraction(duration > 0 ? (currentTime - 0.5) / duration : 0)
+            seekFraction((v.currentTime - 0.5) / v.duration)
           }
         }}
       >
         <div className="video-timeline-track">
-          <div className="video-timeline-fill" style={{ width: `${progressPct}%` }} />
-          <span className="video-timeline-thumb" style={{ left: `${progressPct}%` }} />
+          <div ref={fillRef} className="video-timeline-fill" style={{ width: '100%', transformOrigin: 'left', transform: 'scaleX(0)' }} />
+          <span ref={thumbRef} className="video-timeline-thumb" style={{ left: '0%' }} />
         </div>
       </div>
 
@@ -151,4 +205,4 @@ export function VideoTransportDock({
       </button>
     </div>
   )
-}
+})

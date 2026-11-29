@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDeclaredRuntimeStates, type Capabilities, type CharacterProfile } from '../../../../shared'
 import { useProfileDetail } from '../../core/hooks/useStudioQueries'
+import { mediaPreloader } from '../../core/media/media-preloader'
 import { useTheme } from '../../core/store/theme.store'
 import { useUiPrefs } from '../../core/store/ui-prefs.store'
 import { formatIndex, formatShortId } from '../../core/utils/format'
 import {
   Button,
   EmptyState,
+  ExhibitionSkeleton,
   Icon,
-  LoadingNote,
   PreviewDialog,
   RuntimeMedia,
   sourceFromCoverUrl,
@@ -39,7 +40,7 @@ function formatStateEnLabel(stateKey: string): string {
     .join(' ')
 }
 
-export function ExhibitionHome({
+export const ExhibitionHome = memo(function ExhibitionHome({
   profiles,
   activeProfileId,
   capabilities,
@@ -60,15 +61,24 @@ export function ExhibitionHome({
   onOpenLibrary: () => void
   onOpenCreate: () => void
 }) {
-  const { theme, descriptor } = useTheme()
+  const { theme, descriptor, dark } = useTheme()
   const { prefs } = useUiPrefs()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stageState, setStageState] = useState<string>('')
   const [switching, setSwitching] = useState(false)
+  const [switchSeq, setSwitchSeq] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+
   const stageRef = useRef<HTMLElement>(null)
+  const floorRef = useRef<HTMLDivElement>(null)
+  const beamRef = useRef<HTMLDivElement>(null)
+  const haloRef = useRef<HTMLDivElement>(null)
+  const starRef = useRef<HTMLDivElement>(null)
+  const ghostRef = useRef<HTMLSpanElement>(null)
+  const figureWrapRef = useRef<HTMLDivElement>(null)
   const telemetryRef = useRef<HTMLSpanElement>(null)
   const wheelLockRef = useRef(0)
+  const switchTimerRef = useRef<number | null>(null)
 
   const visibleProfiles = useMemo(() => profiles.filter((p) => !p.archivedAt), [profiles])
 
@@ -137,19 +147,68 @@ export function ExhibitionHome({
     return sourceFromCoverUrl('/assets/runtime/base.webp', `${featured?.name ?? 'Muse'} 主视觉`, runtimeBase)
   }, [detail.data, effectiveStageState, featured, runtimeBase, runtimeMap])
 
+  useEffect(() => {
+    return () => {
+      if (switchTimerRef.current != null) window.clearTimeout(switchTimerRef.current)
+    }
+  }, [])
+
+  // Idle-warm the next adjacent exhibition state so rail/wheel switching feels instantaneous
+  useEffect(() => {
+    if (availableStates.length <= 1) return
+    const idx = availableStates.findIndex((s) => s.key === effectiveStageState)
+    if (idx === -1) return
+    const nextState = availableStates[(idx + 1) % availableStates.length]
+    if (!nextState) return
+    const src = nextState.key === 'base_portrait' ? runtimeBase : runtimeMap.get(nextState.key)
+    if (!src) return
+    const url = dark && src.darkUrl ? src.darkUrl : src.url
+    mediaPreloader.warm(url, src.kind)
+  }, [availableStates, dark, effectiveStageState, runtimeBase, runtimeMap])
+
   const handleStateSwitch = useCallback(
     (nextKey: string) => {
       if (nextKey === effectiveStageState) return
+      if (switchTimerRef.current != null) window.clearTimeout(switchTimerRef.current)
       setSwitching(true)
-      window.setTimeout(() => {
+      switchTimerRef.current = window.setTimeout(() => {
+        switchTimerRef.current = null
         setStageState(nextKey)
+        setSwitchSeq((n) => n + 1)
         setSwitching(false)
-      }, 125)
+      }, 160)
     },
     [effectiveStageState],
   )
 
-  useStageParallax({ stageRef, telemetryRef, resetKey: featured?.id })
+  const handlePersonaSwitch = useCallback(
+    (nextId: string) => {
+      if (nextId === featured?.id) return
+      if (switchTimerRef.current != null) window.clearTimeout(switchTimerRef.current)
+      setSwitching(true)
+      switchTimerRef.current = window.setTimeout(() => {
+        switchTimerRef.current = null
+        setSelectedId(nextId)
+        setSwitchSeq((n) => n + 1)
+        setSwitching(false)
+      }, 160)
+    },
+    [featured?.id],
+  )
+
+  const openLightbox = useCallback(() => setLightboxOpen(true), [])
+
+  useStageParallax({
+    stageRef,
+    floorRef,
+    beamRef,
+    haloRef,
+    starRef,
+    ghostRef,
+    figureWrapRef,
+    telemetryRef,
+    resetKey: featured?.id,
+  })
 
   useEffect(() => {
     if (!featured || lightboxOpen) return
@@ -165,7 +224,7 @@ export function ExhibitionHome({
       if (visibleProfiles.length <= 1) return
       const idx = visibleProfiles.findIndex((p) => p.id === featured.id)
       const next = visibleProfiles[(idx + dir + visibleProfiles.length) % visibleProfiles.length]
-      if (next) setSelectedId(next.id)
+      if (next) handlePersonaSwitch(next.id)
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -209,9 +268,9 @@ export function ExhibitionHome({
       window.removeEventListener('keydown', onKeyDown)
       stageEl?.removeEventListener('wheel', onWheel)
     }
-  }, [availableStates, effectiveStageState, featured, handleStateSwitch, lightboxOpen, visibleProfiles])
+  }, [availableStates, effectiveStageState, featured, handlePersonaSwitch, handleStateSwitch, lightboxOpen, visibleProfiles])
 
-  if (loading) return <LoadingNote>正在开启展厅…</LoadingNote>
+  if (loading) return <ExhibitionSkeleton />
 
   if (error) {
     return (
@@ -244,31 +303,86 @@ export function ExhibitionHome({
 
   return (
     <section ref={stageRef} className="exhibit-stage" aria-label="当前焦点角色展厅">
-      <div className="perspective-floor" aria-hidden />
-      <div className="horizon-beam" aria-hidden />
+      <div ref={floorRef} className="perspective-floor" aria-hidden />
+      <div ref={beamRef} className="horizon-beam" aria-hidden />
 
       <BlackRockEmbers active={theme === 'blackrock' && prefs.ambientFx} />
 
       <div className="stage-backdrop-art" aria-hidden>
-        <div className="stage-flame-halo" />
-        <div className="stage-star-orbit">
+        <div ref={haloRef} className="stage-flame-halo" />
+        {theme === 'blackrock' ? (
+          <div className="brs-hollow-world">
+            <div className="brs-monolith brs-monolith-1">
+              <span className="brs-mono-face brs-mono-top" />
+              <span className="brs-mono-face brs-mono-front" />
+              <span className="brs-mono-face brs-mono-side" />
+            </div>
+            <div className="brs-monolith brs-monolith-2">
+              <span className="brs-mono-face brs-mono-top" />
+              <span className="brs-mono-face brs-mono-front" />
+              <span className="brs-mono-face brs-mono-side" />
+            </div>
+            <div className="brs-monolith brs-monolith-3">
+              <span className="brs-mono-face brs-mono-top" />
+              <span className="brs-mono-face brs-mono-front" />
+              <span className="brs-mono-face brs-mono-side" />
+            </div>
+
+            <svg className="brs-chain brs-chain-left" viewBox="0 0 28 240" fill="none">
+              <rect x="8" y="6" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="28" x2="14" y2="54" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="48" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="70" x2="14" y2="96" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="90" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="112" x2="14" y2="138" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="132" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="154" x2="14" y2="180" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="174" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+            </svg>
+            <svg className="brs-chain brs-chain-right" viewBox="0 0 28 200" fill="none">
+              <rect x="8" y="6" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="28" x2="14" y2="54" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="48" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="70" x2="14" y2="96" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="90" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+              <line x1="14" y1="112" x2="14" y2="138" stroke="currentColor" strokeWidth="1.2" />
+              <rect x="8" y="132" width="12" height="28" rx="6" stroke="currentColor" strokeWidth="1.2" />
+            </svg>
+
+            <svg className="brs-reticle" viewBox="0 0 560 560" fill="none">
+              <circle cx="280" cy="280" r="244" stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.9" strokeDasharray="3 8" />
+              <circle cx="280" cy="280" r="196" stroke="currentColor" strokeOpacity="0.34" strokeWidth="1" strokeDasharray="28 12 4 12" />
+              <path d="M280 18 V58 M280 502 V542 M18 280 H58 M502 280 H542" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" />
+              <polygon points="280,58 286,66 280,74 274,66" fill="currentColor" fillOpacity="0.55" />
+              <polygon points="280,486 286,494 280,502 274,494" fill="currentColor" fillOpacity="0.55" />
+            </svg>
+          </div>
+        ) : null}
+        <div ref={starRef} className="stage-star-orbit">
           <Icon name="brsStar" size={560} className="w-full h-full" />
         </div>
-        <span className="stage-ghost-type">{ghostLabel}</span>
+        <span ref={ghostRef} className="stage-ghost-type">
+          {ghostLabel}
+        </span>
       </div>
 
       <div className="stage-vignette" aria-hidden />
 
-      <div className="exhibit-figure" data-switching={switching ? 'true' : 'false'}>
-        <div className="stage-scanline" aria-hidden />
-        <RuntimeMedia
-          source={stageSource}
-          badge={false}
-          loaderSize="md"
-          emptyTitle="暂无画面"
-          emptyNote="进入画室上传基础形象或检查运行时媒体。"
-          onActivate={() => setLightboxOpen(true)}
-        />
+      <div ref={figureWrapRef} className="exhibit-figure-parallax">
+        <div className="exhibit-figure" data-switching={switching ? 'true' : 'false'}>
+          <div className="stage-scanline" aria-hidden />
+          <div key={switchSeq} className="stage-shutter-iris" aria-hidden />
+          <div key={`${featured.id}:${effectiveStageState}`} className="exhibit-figure-inner">
+            <RuntimeMedia
+              source={stageSource}
+              badge={false}
+              loaderSize="md"
+              emptyTitle="暂无画面"
+              emptyNote="进入画室上传基础形象或检查运行时媒体。"
+              onActivate={openLightbox}
+            />
+          </div>
+        </div>
       </div>
 
       <StageHeadline
@@ -291,7 +405,7 @@ export function ExhibitionHome({
               type="button"
               className="persona-tab"
               aria-pressed={p.id === featured.id}
-              onClick={() => setSelectedId(p.id)}
+              onClick={() => handlePersonaSwitch(p.id)}
             >
               <span className="mono">{formatIndex(idx + 1)}</span>
               <span>{p.subtitle || p.name}</span>
@@ -311,7 +425,7 @@ export function ExhibitionHome({
             type="button"
             className="hud-action-text"
             aria-label="全屏预览当前画面"
-            onClick={() => setLightboxOpen(true)}
+            onClick={openLightbox}
           >
             <Icon name="expand" size={13} />
             <span>全屏预览</span>
@@ -327,4 +441,4 @@ export function ExhibitionHome({
       />
     </section>
   )
-}
+})

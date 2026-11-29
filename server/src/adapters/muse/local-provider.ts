@@ -6,7 +6,7 @@
 // - readRuntimeBase 按顺序查找仓库内置或本地手动放置的 base.webp。
 
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   AUDITED_CAPABILITIES,
@@ -55,6 +55,32 @@ export const LOCAL_AUDITED_CAPABILITIES: MuseCapabilities = buildCapabilities<Mu
 
 const RUNTIME_MEDIA_RE = /^([a-z][a-z0-9_]*)(-dark)?\.(mp4|webm|webp|png|jpe?g|gif)$/
 
+const baseHashCache = new Map<string, { sig: string; sha256: string }>()
+const runtimeMediaCache = new Map<string, { sig: string; result: RuntimeAssetsResult }>()
+
+function statSignature(filePath: string): string {
+  try {
+    const stat = statSync(filePath)
+    return `${stat.size}:${stat.mtimeMs}`
+  } catch {
+    return 'missing'
+  }
+}
+
+function cachedFileSha256(filePath: string): string | null {
+  try {
+    const sig = statSignature(filePath)
+    if (sig === 'missing') return null
+    const hit = baseHashCache.get(filePath)
+    if (hit && hit.sig === sig) return hit.sha256
+    const sha256 = createHash('sha256').update(readFileSync(filePath)).digest('hex')
+    baseHashCache.set(filePath, { sig, sha256 })
+    return sha256
+  } catch {
+    return null
+  }
+}
+
 export function runtimeAssetsUnavailable(capabilities?: Capabilities): RuntimeAssetsResult {
   const missingStates = capabilities ? getDeclaredStateKeys(capabilities) : []
   return {
@@ -88,6 +114,13 @@ export function readRuntimeMedia(
   }
   if (names.length === 0) return runtimeAssetsUnavailable(capabilities)
 
+  const capsSig = `${capabilities.mode}|${getDeclaredStateKeys(capabilities).join(',')}`
+  const baseFileName = names.find((n) => /^base\.(webp|png|jpe?g|gif)$/.test(n))
+  const baseSig = baseFileName ? statSignature(join(dir, baseFileName)) : 'none'
+  const cacheSig = `${names.join('|')}::${baseSig}::${capsSig}`
+  const cached = runtimeMediaCache.get(dir)
+  if (cached && cached.sig === cacheSig) return cached.result
+
   type Found = { video?: string; videoDark?: string; image?: string; imageDark?: string }
   const found = new Map<string, Found>()
   for (const name of names) {
@@ -108,14 +141,7 @@ export function readRuntimeMedia(
   const urlFor = (name: string) => `/assets/runtime-media/${name}`
   const base = found.get('base')
   const baseImageUrl = base?.image ? urlFor(base.image) : null
-  let baseSha256: string | null = null
-  if (base?.image) {
-    try {
-      baseSha256 = createHash('sha256').update(readFileSync(join(dir, base.image))).digest('hex')
-    } catch {
-      baseSha256 = null
-    }
-  }
+  const baseSha256 = base?.image ? cachedFileSha256(join(dir, base.image)) : null
 
   const rawItems: RuntimeMediaItem[] = []
   for (const stateKey of [...found.keys()].sort()) {
@@ -155,7 +181,7 @@ export function readRuntimeMedia(
       ? `server/data/runtime-media/ 中存在 ${reconciled.unmatchedItems.length} 项媒体文件，但均未匹配当前能力矩阵声明的状态。`
       : undefined
 
-  return {
+  const result: RuntimeAssetsResult = {
     baseImageUrl,
     baseSha256,
     stateFrames,
@@ -167,6 +193,8 @@ export function readRuntimeMedia(
     missingStates: reconciled.missingStates,
     ...(warning ? { warning } : {}),
   }
+  runtimeMediaCache.set(dir, { sig: cacheSig, result })
+  return result
 }
 
 export async function readLocalRuntimeBase(projectRoot: string): Promise<RuntimeBaseFile> {

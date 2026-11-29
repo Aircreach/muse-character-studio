@@ -1,7 +1,7 @@
 // client/src/features/workspace/useWorkspaceMutations.ts — Encapsulated mutation hooks for Workspace.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { CharacterProfile, SettingsPatch } from '../../../../shared'
+import type { CharacterProfile, ProfileDetail, SettingsPatch } from '../../../../shared'
 import { api, studioKeys } from '../../core/api'
 import { useInvalidateStudio } from '../../core/hooks/useStudioQueries'
 import { downloadJsonFile } from '../../core/utils/download'
@@ -118,10 +118,28 @@ export function useWorkspaceMutations({
   }
 
   const selectAsset = async (stateKey: string, assetId: string) => {
+    const key = studioKeys.profile(profileId)
+    const previous = qc.getQueryData<ProfileDetail>(key)
+    // Optimistic slot selection update for 0ms instant thumbnail switching
+    if (previous) {
+      qc.setQueryData<ProfileDetail>(key, {
+        ...previous,
+        slots: previous.slots.map((slot) =>
+          slot.stateKey !== stateKey
+            ? slot
+            : {
+                ...slot,
+                selectedAssetId: assetId,
+                assets: slot.assets.map((a) => ({ ...a, isSelected: a.id === assetId })),
+              },
+        ),
+      })
+    }
     try {
       await api.selectAsset({ profileId, stateKey, assetId })
       invalidate()
     } catch (e) {
+      if (previous) qc.setQueryData(key, previous)
       onToast(`选择失败：${getErrorMessage(e)}`)
     }
   }

@@ -11,6 +11,20 @@ export class SqliteAssetRepository implements AssetRepository {
     return row ? assetRowToRecord(row) : null
   }
 
+  findByIds(ids: string[]): Map<string, AssetRecord> {
+    const map = new Map<string, AssetRecord>()
+    if (ids.length === 0) return map
+    const unique = [...new Set(ids)]
+    const placeholders = unique.map(() => '?').join(',')
+    const rows = this.db
+      .query(`SELECT * FROM assets WHERE id IN (${placeholders})`)
+      .all(...unique) as DbAssetRow[]
+    for (const row of rows) {
+      map.set(row.id, assetRowToRecord(row))
+    }
+    return map
+  }
+
   findBySha256(profileId: string, sha256: string, status: 'asset' | 'candidate'): AssetRecord | null {
     const row = this.db
       .query('SELECT * FROM assets WHERE profile_id = ? AND sha256 = ? AND status = ?')
@@ -60,6 +74,29 @@ export class SqliteAssetRepository implements AssetRepository {
         )
         .get(profileId, profileId) as { n: number }
     ).n
+  }
+
+  countUsableAssetsByProfiles(profileIds: string[]): Map<string, number> {
+    const map = new Map<string, number>()
+    if (profileIds.length === 0) return map
+    const unique = [...new Set(profileIds)]
+    const placeholders = unique.map(() => '?').join(',')
+    const rows = this.db
+      .query(
+        `SELECT pid AS profile_id, COUNT(DISTINCT aid) AS n FROM (
+          SELECT profile_id AS pid, id AS aid FROM assets WHERE profile_id IN (${placeholders}) AND status = 'asset'
+          UNION
+          SELECT sl.profile_id AS pid, sl.asset_id AS aid
+            FROM state_links sl
+            INNER JOIN assets a ON a.id = sl.asset_id
+           WHERE sl.profile_id IN (${placeholders})
+        ) GROUP BY pid`,
+      )
+      .all(...unique, ...unique) as Array<{ profile_id: string; n: number }>
+    for (const row of rows) {
+      map.set(row.profile_id, row.n)
+    }
+    return map
   }
 
   listCandidatesByProfile(profileId: string): GenerationCandidate[] {

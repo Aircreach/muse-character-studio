@@ -1,5 +1,6 @@
-import type { RefObject } from 'react'
+import { memo, type RefObject } from 'react'
 import type { CharacterProfile } from '../../../../shared'
+import { useTheme } from '../../core/store/theme.store'
 import { formatShortId } from '../../core/utils/format'
 import { Badge, Button, Icon, RuntimeMedia, type RuntimeMediaSource } from '../../ui'
 
@@ -12,7 +13,7 @@ export const WORKSPACE_TABS: ReadonlyArray<{ value: WorkspaceTab; num: string; l
   { value: 'references', num: '04', label: '参考素材' },
 ]
 
-export function MonographSpine({
+export const MonographSpine = memo(function MonographSpine({
   profile,
   isActive,
   portraitSource,
@@ -47,6 +48,7 @@ export function MonographSpine({
   onDeactivate: () => void
   onSelectTab: (tab: WorkspaceTab) => void
 }) {
+  const { theme } = useTheme()
   const ringCircumference = 2 * Math.PI * 10
 
   return (
@@ -97,7 +99,9 @@ export function MonographSpine({
             </button>
 
             <h1 className="active-profile-title">
-              {profile.name}
+              <span className="type-sculpted-title" data-text={profile.name}>
+                {profile.name}
+              </span>
               {profile.subtitle ? <span className="title-aside">{profile.subtitle}</span> : null}
             </h1>
           </div>
@@ -122,7 +126,7 @@ export function MonographSpine({
               size="sm"
               style={{ flex: 1 }}
               onClick={onDeactivate}
-              disabled={deactivating}
+              loading={deactivating}
             >
               {deactivating ? '停用中…' : '停用角色'}
             </Button>
@@ -132,7 +136,8 @@ export function MonographSpine({
               size="sm"
               style={{ flex: 1 }}
               onClick={onActivate}
-              disabled={activating || Boolean(profile.archivedAt)}
+              loading={activating}
+              disabled={Boolean(profile.archivedAt)}
             >
               {activating ? '启用中…' : '设为当前角色'}
             </Button>
@@ -177,8 +182,11 @@ export function MonographSpine({
           </svg>
           <span ref={ringTextRef}>100%</span>
         </div>
-        <span className="mono">ID {formatShortId(profile.id)}</span>
+        <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          {theme === 'blackrock' ? <Icon name="brsStar" size={9} className="brs-inline-star" /> : null}
+          <span>ID {formatShortId(profile.id)}</span>
+        </span>
       </div>
     </aside>
   )
-}
+})

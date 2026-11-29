@@ -1,8 +1,8 @@
 // client/src/ui/media/PreviewDialog.tsx — High-resolution optical lightbox composing
-// useOpticalViewport + VideoTransportDock + BackdropSwitcher.
+// zero-rerender useOpticalViewport + self-clocking VideoTransportDock + BackdropSwitcher.
 
 import * as Dialog from '@radix-ui/react-dialog'
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import type { StudioBackdrop } from '../../../../shared'
 import { useTheme } from '../../core/store/theme.store'
 import { BackdropSwitcher } from '../BackdropSwitcher'
@@ -15,7 +15,7 @@ import { VideoTransportDock } from './VideoTransportDock'
 
 const SPEED_STEPS = [0.5, 1, 1.5, 2] as const
 
-export function PreviewDialog({
+export const PreviewDialog = memo(function PreviewDialog({
   open,
   onOpenChange,
   source,
@@ -28,19 +28,18 @@ export function PreviewDialog({
 }) {
   const { dark } = useTheme()
   const [backdrop, setBackdrop] = useState<StudioBackdrop>(() => (dark ? 'black' : 'white'))
-  const viewport = useOpticalViewport('.video-dock')
+  const transformRef = useRef<HTMLDivElement>(null)
+  const viewport = useOpticalViewport('.video-dock', transformRef)
 
   const videoRef = useRef<HTMLVideoElement>(null)
-  const scrubbingRef = useRef(false)
   const flashTimer = useRef<number | null>(null)
   const [videoFailed, setVideoFailed] = useState(false)
   const [playing, setPlaying] = useState(true)
   const [muted, setMuted] = useState(true)
   const [looping, setLooping] = useState(true)
   const [speedIdx, setSpeedIdx] = useState(1)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [flashState, setFlashState] = useState<'play' | 'pause' | null>(null)
+  const [flashState, setFlashState] = useState<{ kind: 'play' | 'pause'; seq: number } | null>(null)
+  const flashSeqRef = useRef(0)
 
   const isVideo = source?.kind === 'video'
   const useDarkVariant = Boolean(source?.darkUrl && backdrop === 'black')
@@ -56,8 +55,6 @@ export function PreviewDialog({
     setMuted(true)
     setLooping(true)
     setSpeedIdx(1)
-    setCurrentTime(0)
-    setDuration(0)
     setFlashState(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, source?.url, dark])
@@ -73,7 +70,8 @@ export function PreviewDialog({
   }, [playbackRate, videoSrc])
 
   const triggerFlash = useCallback((kind: 'play' | 'pause') => {
-    setFlashState(kind)
+    flashSeqRef.current += 1
+    setFlashState({ kind, seq: flashSeqRef.current })
     if (flashTimer.current != null) window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlashState(null), 520)
   }, [])
@@ -92,13 +90,9 @@ export function PreviewDialog({
     }
   }, [triggerFlash])
 
-  const seekByFraction = useCallback((frac: number) => {
-    const v = videoRef.current
-    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return
-    const target = Math.min(1, Math.max(0, frac)) * v.duration
-    v.currentTime = target
-    setCurrentTime(target)
-  }, [])
+  const cycleSpeed = useCallback(() => setSpeedIdx((idx) => (idx + 1) % SPEED_STEPS.length), [])
+  const toggleLoop = useCallback(() => setLooping((l) => !l), [])
+  const toggleMute = useCallback(() => setMuted((m) => !m), [])
 
   useEffect(() => {
     if (!open) return
@@ -122,9 +116,7 @@ export function PreviewDialog({
         const v = videoRef.current
         if (!v || !Number.isFinite(v.duration)) return
         e.preventDefault()
-        const next = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 1 : -1)))
-        v.currentTime = next
-        setCurrentTime(next)
+        v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 1 : -1)))
       }
     }
     window.addEventListener('keydown', onKey)
@@ -190,6 +182,7 @@ export function PreviewDialog({
             {...viewport.handlers}
           >
             <div
+              ref={transformRef}
               className="lightbox-transform"
               style={{
                 transform: `translate3d(${viewport.offset.x}px, ${viewport.offset.y}px, 0) scale(${viewport.scale})`,
@@ -209,12 +202,7 @@ export function PreviewDialog({
                   playsInline
                   preload="auto"
                   onLoadedMetadata={(e) => {
-                    const v = e.currentTarget
-                    setDuration(Number.isFinite(v.duration) ? v.duration : 0)
-                    v.playbackRate = playbackRate
-                  }}
-                  onTimeUpdate={(e) => {
-                    if (!scrubbingRef.current) setCurrentTime(e.currentTarget.currentTime)
+                    e.currentTarget.playbackRate = playbackRate
                   }}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
@@ -238,30 +226,22 @@ export function PreviewDialog({
             </div>
 
             {isVideo && flashState ? (
-              <div key={flashState + currentTime} className="video-center-flash" aria-hidden>
-                <Icon name={flashState === 'play' ? 'play' : 'pause'} size={22} />
+              <div key={flashState.seq} className="video-center-flash" aria-hidden>
+                <Icon name={flashState.kind === 'play' ? 'play' : 'pause'} size={22} />
               </div>
             ) : null}
 
             {isVideo && videoSrc ? (
               <VideoTransportDock
+                videoRef={videoRef}
                 playing={playing}
                 muted={muted}
                 looping={looping}
                 playbackRate={playbackRate}
-                currentTime={currentTime}
-                duration={duration}
                 onTogglePlay={togglePlay}
-                onSeekFraction={seekByFraction}
-                onCycleSpeed={() => setSpeedIdx((idx) => (idx + 1) % SPEED_STEPS.length)}
-                onToggleLoop={() => setLooping((l) => !l)}
-                onToggleMute={() => setMuted((m) => !m)}
-                onScrubStart={() => {
-                  scrubbingRef.current = true
-                }}
-                onScrubEnd={() => {
-                  scrubbingRef.current = false
-                }}
+                onCycleSpeed={cycleSpeed}
+                onToggleLoop={toggleLoop}
+                onToggleMute={toggleMute}
               />
             ) : null}
           </div>
@@ -278,4 +258,4 @@ export function PreviewDialog({
       </Dialog.Portal>
     </Dialog.Root>
   )
-}
+})

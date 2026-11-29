@@ -6,6 +6,9 @@ import type { UnitOfWork } from '../../domain/ports/repositories'
 export function openDb(dbPath: string): Database {
   const db = new Database(dbPath, { create: true })
   db.exec('PRAGMA journal_mode = WAL;')
+  db.exec('PRAGMA synchronous = NORMAL;')
+  db.exec('PRAGMA temp_store = MEMORY;')
+  db.exec('PRAGMA cache_size = -16000;')
   db.exec('PRAGMA foreign_keys = ON;')
   return db
 }
@@ -129,7 +132,9 @@ export function initDb(db: Database): void {
       UNIQUE(profile_id, asset_id, kind)
     );
     CREATE INDEX IF NOT EXISTS idx_assets_profile ON assets(profile_id);
+    CREATE INDEX IF NOT EXISTS idx_assets_profile_status ON assets(profile_id, status);
     CREATE INDEX IF NOT EXISTS idx_links_profile ON state_links(profile_id, state_key);
+    CREATE INDEX IF NOT EXISTS idx_links_profile_selected ON state_links(profile_id, is_selected, state_key);
     CREATE INDEX IF NOT EXISTS idx_activations_profile ON activations(profile_id, activated_at);
   `)
 }

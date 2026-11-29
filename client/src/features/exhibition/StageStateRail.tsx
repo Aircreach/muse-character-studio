@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import type { StageStateDescriptor } from './StageHeadline'
 
-export function StageStateRail({
+export const StageStateRail = memo(function StageStateRail({
   states,
   activeKey,
   onSelect,
@@ -26,4 +27,4 @@ export function StageStateRail({
       ))}
     </nav>
   )
-}
+})

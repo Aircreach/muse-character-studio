@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { memo, useEffect, useRef, type RefObject } from 'react'
 import {
   getEffectiveStateKind,
   isStateEffectiveConfigurable,
@@ -8,12 +8,12 @@ import {
 } from '../../../../../shared'
 import { BrandCardFace, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
 
-export function FilmstripDeck({
+export const FilmstripDeck = memo(function FilmstripDeck({
   deckRef,
   stripRef,
   edges,
   orderedDefs,
-  slots,
+  slotMap,
   runtimeMedia,
   activeStateKey,
   onSyncEdges,
@@ -23,7 +23,7 @@ export function FilmstripDeck({
   stripRef: RefObject<HTMLDivElement | null>
   edges: { left: boolean; right: boolean }
   orderedDefs: GroupedStateDefs
-  slots: StateSlot[]
+  slotMap: Map<string, StateSlot>
   runtimeMedia: Map<string, RuntimeMediaSource>
   activeStateKey: string
   onSyncEdges: () => void
@@ -34,14 +34,14 @@ export function FilmstripDeck({
 
   useEffect(() => {
     const tile = tileRefs.current[activeStateKey]
-    if (tile) {
-      tile.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-      window.setTimeout(onSyncEdges, 340)
-    }
+    if (!tile) return
+    tile.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+    const timer = window.setTimeout(onSyncEdges, 340)
+    return () => window.clearTimeout(timer)
   }, [activeStateKey, onSyncEdges])
 
   const renderTile = (def: StateDefinition) => {
-    const slot = slots.find((s) => s.stateKey === def.stateKey)
+    const slot = slotMap.get(def.stateKey)
     const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
     const kind = getEffectiveStateKind(def)
     const isCfg = isStateEffectiveConfigurable(def)
@@ -151,4 +151,4 @@ export function FilmstripDeck({
       </button>
     </div>
   )
-}
+})

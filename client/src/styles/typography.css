@@ -1,0 +1,243 @@
+@layer components {
+  /* ========== SCULPTURAL 3D DIMENSIONAL TYPOGRAPHY SYSTEM ========== */
+  /*
+    Bulletproof Dual-Layer Relief Architecture:
+    - Base element renders the crisp physical stepped 3D extrusion strata + ambient contact shadow.
+    - `::after` (`z-index: 2`) paints the radiant brushed-platinum / champagne-gold / museum-ink
+      metallic gradient face CLEANLY ON TOP via `background-clip: text`, guaranteeing luminous
+      legibility with unmistakable sculpted 3D bevel depth in every browser & theme.
+  */
+
+  .type-sculpted-hero,
+  .type-sculpted-title {
+    position: relative;
+    display: inline-block;
+    font-weight: 700;
+  }
+
+  /* --- MONUMENTAL HERO 3D RELIEF (Exhibition Title) --- */
+  .type-sculpted-hero {
+    color: #0e334a;
+    text-shadow:
+      0 1px 0 #1e6285,
+      0 2px 0 #134460,
+      0 3px 0 #0c2c42,
+      0 4px 0 #071c2b,
+      0 5px 0 #030d17,
+      0 10px 24px rgba(0, 0, 0, 0.9),
+      0 0 32px rgba(0, 184, 255, 0.34);
+  }
+  .type-sculpted-hero::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(178deg, #ffffff 0%, #f0fbff 38%, #ace6ff 74%, #52ceff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+  }
+
+  html[data-theme="nocturne"] .type-sculpted-hero {
+    color: #543e22;
+    text-shadow:
+      0 1px 0 #7a5c36,
+      0 2px 0 #573f23,
+      0 3px 0 #3a2916,
+      0 4px 0 #23180c,
+      0 5px 0 #100b05,
+      0 10px 24px rgba(0, 0, 0, 0.92),
+      0 0 28px rgba(212, 167, 106, 0.32);
+  }
+  html[data-theme="nocturne"] .type-sculpted-hero::after {
+    background: linear-gradient(178deg, #fffefb 0%, #faebd4 40%, #e0be8c 74%, #be8e4e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  html[data-theme="daylight"] .type-sculpted-hero {
+    color: #161d2c;
+    text-shadow:
+      0 -1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 0 rgba(17, 24, 39, 0.28),
+      0 2px 0 rgba(17, 24, 39, 0.18),
+      0 3px 0 rgba(17, 24, 39, 0.11),
+      0 4px 0 rgba(17, 24, 39, 0.06),
+      0 10px 22px rgba(17, 24, 39, 0.16);
+  }
+  html[data-theme="daylight"] .type-sculpted-hero::after {
+    background: linear-gradient(178deg, #0d1016 0%, #1d273c 58%, #1644a0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* --- PAGE MASTHEAD & FEATURED PLAQUE 3D RELIEF --- */
+  .type-sculpted-title {
+    color: #113a54;
+    text-shadow:
+      0 1px 0 #1a5475,
+      0 2px 0 #0e3147,
+      0 3px 0 #061826,
+      0 7px 16px rgba(0, 0, 0, 0.78),
+      0 0 20px rgba(0, 184, 255, 0.24);
+  }
+  .type-sculpted-title::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(180deg, #ffffff 0%, #edf9ff 52%, #8edfff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+  }
+
+  html[data-theme="nocturne"] .type-sculpted-title {
+    color: #4d381e;
+    text-shadow:
+      0 1px 0 #6b4f2c,
+      0 2px 0 #42301a,
+      0 3px 0 #21170c,
+      0 7px 16px rgba(0, 0, 0, 0.82),
+      0 0 18px rgba(212, 167, 106, 0.22);
+  }
+  html[data-theme="nocturne"] .type-sculpted-title::after {
+    background: linear-gradient(180deg, #fffefa 0%, #f6e7ce 54%, #d3a668 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  html[data-theme="daylight"] .type-sculpted-title {
+    color: #161d2c;
+    text-shadow:
+      0 -1px 0 rgba(255, 255, 255, 0.92),
+      0 1px 0 rgba(17, 24, 39, 0.22),
+      0 2px 0 rgba(17, 24, 39, 0.11),
+      0 6px 12px rgba(17, 24, 39, 0.12);
+  }
+  html[data-theme="daylight"] .type-sculpted-title::after {
+    background: linear-gradient(180deg, #0e1118 0%, #1c263a 66%, #18449c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* --- SCULPTED EDITORIAL ITALIC SUB-ACCENT --- */
+  .type-sculpted-serif {
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.7),
+      0 2px 10px color-mix(in srgb, var(--flame-glow) 60%, transparent);
+  }
+  html[data-theme="daylight"] .type-sculpted-serif {
+    text-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.92),
+      0 2px 6px rgba(20, 86, 224, 0.12);
+  }
+
+  /* --- CHISELED DIMENSIONAL NUMERALS & METRIC COUNTERS --- */
+  .type-sculpted-num {
+    font-variant-numeric: tabular-nums;
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.72),
+      0 2px 0 rgba(0, 0, 0, 0.44),
+      0 0 14px color-mix(in srgb, var(--flame-glow) 45%, transparent);
+  }
+  html[data-theme="daylight"] .type-sculpted-num {
+    text-shadow:
+      0 -1px 0 rgba(255, 255, 255, 0.92),
+      0 1px 1px rgba(17, 24, 39, 0.14);
+  }
+
+  /* --- METALLIC ENGRAVED BRAND WORDMARK --- */
+  .type-engraved-brand {
+    position: relative;
+    display: inline-block;
+    background: linear-gradient(180deg, #ffffff 0%, #d8f2ff 68%, #7ed8ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(4, 18, 32, 0.95)) drop-shadow(0 0 10px rgba(0, 184, 255, 0.22));
+  }
+  html[data-theme="nocturne"] .type-engraved-brand {
+    background: linear-gradient(180deg, #fffdf8 0%, #f0dec2 68%, #cba066 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(22, 15, 8, 0.95)) drop-shadow(0 0 10px rgba(212, 167, 106, 0.2));
+  }
+  html[data-theme="daylight"] .type-engraved-brand {
+    background: linear-gradient(180deg, #101218 0%, #262e40 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9));
+  }
+
+  /* --- BAS-RELIEF CARVED GHOST WATERMARK (Exhibition Stage Backdrop) --- */
+  html[data-theme="blackrock"] .stage-ghost-type {
+    color: rgba(0, 184, 255, 0.044);
+    -webkit-text-stroke: 1px rgba(0, 198, 255, 0.115);
+    text-shadow:
+      0 3px 0 rgba(0, 6, 14, 0.85),
+      0 6px 0 rgba(0, 4, 10, 0.55);
+  }
+  html[data-theme="nocturne"] .stage-ghost-type {
+    color: rgba(239, 236, 230, 0.034);
+    -webkit-text-stroke: 1px rgba(212, 167, 106, 0.095);
+    text-shadow:
+      0 3px 0 rgba(0, 0, 0, 0.78),
+      0 6px 0 rgba(0, 0, 0, 0.48);
+  }
+  html[data-theme="daylight"] .stage-ghost-type {
+    color: rgba(17, 18, 20, 0.03);
+    text-shadow: 0 2px 0 rgba(255, 255, 255, 0.88);
+  }
+
+  /* --- DEPTH PRESET SCALING --- */
+  html[data-depth="flat"] .type-sculpted-hero,
+  html[data-depth="flat"] .type-sculpted-title,
+  html[data-depth="flat"] .type-sculpted-num,
+  html[data-depth="flat"] .type-sculpted-serif {
+    text-shadow: none;
+  }
+
+  html[data-depth="deep"][data-theme="blackrock"] .type-sculpted-hero {
+    text-shadow:
+      0 1px 0 #236f96,
+      0 2px 0 #185373,
+      0 3px 0 #103c56,
+      0 4px 0 #0a293d,
+      0 5px 0 #061b2a,
+      0 6px 0 #030e18,
+      0 14px 30px rgba(0, 0, 0, 0.95),
+      0 0 38px rgba(0, 184, 255, 0.44);
+  }
+  html[data-depth="deep"][data-theme="nocturne"] .type-sculpted-hero {
+    text-shadow:
+      0 1px 0 #82623a,
+      0 2px 0 #614728,
+      0 3px 0 #45321b,
+      0 4px 0 #2d1f10,
+      0 5px 0 #191108,
+      0 6px 0 #0b0703,
+      0 14px 30px rgba(0, 0, 0, 0.95),
+      0 0 34px rgba(212, 167, 106, 0.38);
+  }
+  html[data-depth="deep"][data-theme="daylight"] .type-sculpted-hero {
+    text-shadow:
+      0 -1px 0 #ffffff,
+      0 1px 0 rgba(17, 24, 39, 0.32),
+      0 2px 0 rgba(17, 24, 39, 0.23),
+      0 3px 0 rgba(17, 24, 39, 0.16),
+      0 4px 0 rgba(17, 24, 39, 0.1),
+      0 5px 0 rgba(17, 24, 39, 0.06),
+      0 14px 26px rgba(17, 24, 39, 0.2);
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MEDIA_ACCEPT_ATTR,
   SETTINGS_FIELDS,
@@ -6,6 +6,7 @@ import {
   projectStateDefinitions,
   type Asset,
   type Capabilities,
+  type CharacterProfile,
   type GroupedStateDefs,
 } from '../../../../shared'
 import { useScrollProgress } from '../../core/hooks/useScrollProgress'
@@ -14,9 +15,10 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
-  LoadingNote,
   Notice,
   PreviewDialog,
+  WorkspaceCanvasSkeleton,
+  WorkspaceSkeleton,
   sourceFromAsset,
   sourceFromCoverUrl,
   type RuntimeMediaSource,
@@ -30,20 +32,25 @@ import { ReferencesTab } from './references'
 import { SettingsForm } from './settings'
 import { useWorkspaceMutations } from './useWorkspaceMutations'
 
-export function Workspace({
+export const Workspace = memo(function Workspace({
   profileId,
+  previewProfile = null,
+  previewIsActive = false,
   capabilities,
   onBack,
   onOpenProfile,
   onToast,
 }: {
   profileId: string
+  previewProfile?: CharacterProfile | null
+  previewIsActive?: boolean
   capabilities: Capabilities | null
   onBack: () => void
   onOpenProfile: (id: string) => void
   onToast: (msg: string) => void
 }) {
   const [tab, setTab] = useState<WorkspaceTab>('gallery')
+  const [tabSwitchSeq, setTabSwitchSeq] = useState(0)
   const [galleryMode, setGalleryMode] = useState<GalleryMode>('loupe')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
@@ -66,16 +73,23 @@ export function Workspace({
   const detail = useProfileDetail(profileId)
   const { runtimeMap, runtimeBase } = useRuntimeMediaMap(capabilities)
 
+  const onDeactivated = useCallback(() => setActivationNote(null), [])
+  const onProfileUpdated = useCallback(() => setEditOpen(false), [])
+  const onDuplicated = useCallback(
+    (newId: string) => {
+      setDrawerOpen(false)
+      onOpenProfile(newId)
+    },
+    [onOpenProfile],
+  )
+
   const mutations = useWorkspaceMutations({
     profileId,
     onToast,
     onActivated: setActivationNote,
-    onDeactivated: () => setActivationNote(null),
-    onProfileUpdated: () => setEditOpen(false),
-    onDuplicated: (newId) => {
-      setDrawerOpen(false)
-      onOpenProfile(newId)
-    },
+    onDeactivated,
+    onProfileUpdated,
+    onDuplicated,
     onArchivedOrDeleted: onBack,
   })
 
@@ -92,10 +106,18 @@ export function Workspace({
 
   useEffect(() => {
     setTab('gallery')
+    setTabSwitchSeq(0)
     setActivationNote(null)
     setEditOpen(false)
     setDrawerOpen(false)
   }, [profileId])
+
+  const handleSelectTab = useCallback((nextTab: WorkspaceTab) => {
+    setTab((prev) => {
+      if (prev !== nextTab) setTabSwitchSeq((n) => n + 1)
+      return nextTab
+    })
+  }, [])
 
   const d = detail.data
 
@@ -114,7 +136,101 @@ export function Workspace({
     return SETTINGS_FIELDS.filter((k) => String(d.settings?.[k] ?? '').trim().length > 0).length
   }, [d?.settings])
 
-  if (detail.isLoading) return <LoadingNote>正在加载角色详情…</LoadingNote>
+  const spinePortraitSource = useMemo<RuntimeMediaSource | null>(() => {
+    if (d) {
+      const baseSlot = d.slots.find((s) => s.stateKey === 'base')
+      const baseSelectedAsset = baseSlot?.assets.find((a) => a.isSelected) ?? baseSlot?.assets[0]
+      return baseSelectedAsset?.url
+        ? sourceFromAsset(baseSelectedAsset)
+        : sourceFromCoverUrl(d.profile.coverUrl ?? '/assets/runtime/base.webp', `${d.profile.name} 肖像`, runtimeBase)
+    }
+    if (previewProfile) {
+      return sourceFromCoverUrl(
+        previewProfile.coverUrl ?? '/assets/runtime/base.webp',
+        `${previewProfile.name} 肖像`,
+        runtimeBase,
+      )
+    }
+    return null
+  }, [d, previewProfile, runtimeBase])
+
+  const tabMeta = useMemo<Record<WorkspaceTab, string>>(
+    () => ({
+      gallery: `${orderedDefs.all.length} 状态`,
+      settings: `${settingsFilledCount}/${SETTINGS_FIELDS.length}`,
+      generate: `${d?.candidates.length ?? 0} 候选`,
+      references: `${d?.references.length ?? 0} 参考`,
+    }),
+    [d?.candidates.length, d?.references.length, orderedDefs.all.length, settingsFilledCount],
+  )
+
+  const triggerUpload = useCallback((stateKey: string, mode: 'add' | 'replace') => {
+    uploadTargetKey.current = stateKey
+    fileMode.current = mode
+    fileRef.current?.click()
+  }, [])
+
+  const handleOpenEdit = useCallback(() => setEditOpen(true), [])
+  const handleOpenDrawer = useCallback(() => setDrawerOpen(true), [])
+  const handlePreview = useCallback((source: RuntimeMediaSource, label: string) => setPreview({ source, label }), [])
+  const handleUploadAdd = useCallback((stateKey: string) => triggerUpload(stateKey, 'add'), [triggerUpload])
+  const handleUploadReplace = useCallback((stateKey: string) => triggerUpload(stateKey, 'replace'), [triggerUpload])
+  const handleGoGenerate = useCallback(() => setTab('generate'), [])
+  const handleSelectAsset = useCallback(
+    (stateKey: string, assetId: string) => {
+      void mutations.selectAsset(stateKey, assetId)
+    },
+    [mutations],
+  )
+  const handleImportBase = useCallback(() => mutations.importBase.mutate(), [mutations.importBase])
+  const handleActivate = useCallback(() => mutations.activate.mutate(), [mutations.activate])
+  const handleDeactivate = useCallback(() => mutations.deactivate.mutate(), [mutations.deactivate])
+
+  const handlePreviewPortrait = useCallback(() => {
+    if (!spinePortraitSource || !d) return
+    setPreview({
+      source: spinePortraitSource,
+      label: `${d.profile.name}${d.profile.subtitle ? ` · ${d.profile.subtitle}` : ''}`,
+    })
+  }, [d, spinePortraitSource])
+
+  if (detail.isLoading) {
+    // Progressive shell hydration: if StudioOverview already gave us profile summary,
+    // render the real MonographSpine immediately and only skeletonize the right canvas.
+    if (previewProfile) {
+      return (
+        <div className="monograph-shell">
+          <MonographSpine
+            profile={previewProfile}
+            isActive={previewIsActive}
+            portraitSource={spinePortraitSource}
+            tab="gallery"
+            tabMeta={{
+              gallery: '…',
+              settings: `…/${SETTINGS_FIELDS.length}`,
+              generate: '…',
+              references: '…',
+            }}
+            activating={false}
+            deactivating={false}
+            ringCircleRef={ringCircleRef}
+            ringTextRef={ringTextRef}
+            onBack={onBack}
+            onOpenEdit={() => undefined}
+            onOpenDrawer={() => undefined}
+            onPreviewPortrait={() => undefined}
+            onActivate={() => undefined}
+            onDeactivate={() => undefined}
+            onSelectTab={() => undefined}
+          />
+          <div ref={canvasRef} className="monograph-canvas">
+            <WorkspaceCanvasSkeleton />
+          </div>
+        </div>
+      )
+    }
+    return <WorkspaceSkeleton />
+  }
   if (detail.isError || !d) {
     return (
       <div className="archive-canvas">
@@ -131,25 +247,6 @@ export function Workspace({
     )
   }
 
-  const baseSlot = d.slots.find((s) => s.stateKey === 'base')
-  const baseSelectedAsset = baseSlot?.assets.find((a) => a.isSelected) ?? baseSlot?.assets[0]
-  const spinePortraitSource: RuntimeMediaSource | null = baseSelectedAsset?.url
-    ? sourceFromAsset(baseSelectedAsset)
-    : sourceFromCoverUrl(d.profile.coverUrl ?? '/assets/runtime/base.webp', `${d.profile.name} 肖像`, runtimeBase)
-
-  const triggerUpload = (stateKey: string, mode: 'add' | 'replace') => {
-    uploadTargetKey.current = stateKey
-    fileMode.current = mode
-    fileRef.current?.click()
-  }
-
-  const tabMeta: Record<WorkspaceTab, string> = {
-    gallery: `${orderedDefs.all.length} 状态`,
-    settings: `${settingsFilledCount}/${SETTINGS_FIELDS.length}`,
-    generate: `${d.candidates.length} 候选`,
-    references: `${d.references.length} 参考`,
-  }
-
   return (
     <div className="monograph-shell">
       <MonographSpine
@@ -163,24 +260,18 @@ export function Workspace({
         ringCircleRef={ringCircleRef}
         ringTextRef={ringTextRef}
         onBack={onBack}
-        onOpenEdit={() => setEditOpen(true)}
-        onOpenDrawer={() => setDrawerOpen(true)}
-        onPreviewPortrait={() =>
-          spinePortraitSource &&
-          setPreview({
-            source: spinePortraitSource,
-            label: `${d.profile.name}${d.profile.subtitle ? ` · ${d.profile.subtitle}` : ''}`,
-          })
-        }
-        onActivate={() => mutations.activate.mutate()}
-        onDeactivate={() => mutations.deactivate.mutate()}
-        onSelectTab={setTab}
+        onOpenEdit={handleOpenEdit}
+        onOpenDrawer={handleOpenDrawer}
+        onPreviewPortrait={handlePreviewPortrait}
+        onActivate={handleActivate}
+        onDeactivate={handleDeactivate}
+        onSelectTab={handleSelectTab}
       />
 
       <div ref={canvasRef} className="monograph-canvas">
         {activationNote ? <Notice tone="good">{activationNote}</Notice> : null}
 
-        <div key={tab} className="chapter-stage">
+        <div key={tab} className="chapter-stage" data-animated={tabSwitchSeq > 0 ? 'true' : 'false'}>
           {tab === 'gallery' ? (
             <GalleryChapter
               profileId={profileId}
@@ -192,12 +283,12 @@ export function Workspace({
               onGalleryModeChange={setGalleryMode}
               navSuspended={drawerOpen || editOpen || preview != null || confirm != null}
               importingBase={mutations.importBase.isPending}
-              onPreview={(source, label) => setPreview({ source, label })}
-              onSelectAsset={(stateKey, assetId) => void mutations.selectAsset(stateKey, assetId)}
-              onUpload={(stateKey) => triggerUpload(stateKey, 'add')}
-              onReplace={(stateKey) => triggerUpload(stateKey, 'replace')}
-              onImportBase={() => mutations.importBase.mutate()}
-              onGoGenerate={() => setTab('generate')}
+              onPreview={handlePreview}
+              onSelectAsset={handleSelectAsset}
+              onUpload={handleUploadAdd}
+              onReplace={handleUploadReplace}
+              onImportBase={handleImportBase}
+              onGoGenerate={handleGoGenerate}
             />
           ) : null}
 
@@ -227,7 +318,7 @@ export function Workspace({
               }
               onAdopt={(candidateId, stateKey) => mutations.adopt.mutate({ candidateId, stateKey })}
               onDiscard={(candidateId) => void mutations.discardCandidate(candidateId)}
-              onPreview={(source, label) => setPreview({ source, label })}
+              onPreview={handlePreview}
             />
           ) : null}
 
@@ -235,7 +326,7 @@ export function Workspace({
             <ReferencesTab
               assets={d.references}
               onUpload={() => triggerUpload('base', 'add')}
-              onPreview={(source, label) => setPreview({ source, label })}
+              onPreview={handlePreview}
               onDelete={(a: Asset) =>
                 setConfirm({
                   title: '删除参考素材？',
@@ -324,4 +415,4 @@ export function Workspace({
       ) : null}
     </div>
   )
-}
+})

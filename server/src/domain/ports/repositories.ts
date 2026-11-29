@@ -104,11 +104,13 @@ export interface StateDefRepository {
 
 export interface AssetRepository {
   findById(id: string): AssetRecord | null
+  findByIds(ids: string[]): Map<string, AssetRecord>
   findBySha256(profileId: string, sha256: string, status: 'asset' | 'candidate'): AssetRecord | null
   listOwnedByProfile(profileId: string): AssetRecord[]
   listUsableAssetsByProfile(profileId: string): AssetRecord[]
   listAllLinkedOrOwnedByProfile(profileId: string): AssetRecord[]
   countUsableAssets(profileId: string): number
+  countUsableAssetsByProfiles(profileIds: string[]): Map<string, number>
   listCandidatesByProfile(profileId: string): GenerationCandidate[]
   create(record: AssetRecord): AssetRecord
   promoteCandidateToAsset(id: string): void
@@ -125,6 +127,7 @@ export interface SlotRepository {
   isAssetLinkedToProfile(profileId: string, assetId: string): boolean
   isAssetSelectedAnywhere(assetId: string): boolean
   countConfiguredSlots(profileId: string, configurableStateKeys: string[]): number
+  countConfiguredSlotsByProfiles(profileIds: string[], configurableStateKeys: string[]): Map<string, number>
   upsertLink(profileId: string, stateKey: string, assetId: string, select: boolean, id: string, createdAt: string): void
   insertLink(link: StateLinkRecord): void
   deleteLinkById(linkId: string): void
@@ -132,6 +135,7 @@ export interface SlotRepository {
   deleteLinksByStateKey(stateKey: string): void
   deleteLinksByProfileId(profileId: string): void
   buildSlot(profileId: string, stateKey: string): StateSlot
+  buildSlotsByProfile(profileId: string, stateKeys: string[]): StateSlot[]
 }
 
 export interface ReferenceRepository {

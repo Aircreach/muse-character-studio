@@ -84,6 +84,48 @@ describe('HTTP Transport Layer', () => {
     const assetGet = await router.handle(new Request(`http://localhost:8787${uploaded.result.asset.url}`))
     expect(assetGet.status).toBe(200)
     expect(assetGet.headers.get('Content-Type')).toBe('image/png')
+    expect(assetGet.headers.get('Accept-Ranges')).toBe('bytes')
+    expect(assetGet.headers.get('Cache-Control')).toContain('immutable')
+    const etag = assetGet.headers.get('ETag')
+    expect(etag).toBeTruthy()
+    const fullBytes = new Uint8Array(await assetGet.arrayBuffer())
+    expect(fullBytes.length).toBeGreaterThan(20)
+
+    // HEAD returns headers with empty body
+    const assetHead = await router.handle(
+      new Request(`http://localhost:8787${uploaded.result.asset.url}`, { method: 'HEAD' }),
+    )
+    expect(assetHead.status).toBe(200)
+    expect(Number(assetHead.headers.get('Content-Length'))).toBe(fullBytes.length)
+    expect((await assetHead.arrayBuffer()).byteLength).toBe(0)
+
+    // Conditional ETag returns 304 Not Modified
+    const notModified = await router.handle(
+      new Request(`http://localhost:8787${uploaded.result.asset.url}`, {
+        headers: { 'If-None-Match': etag! },
+      }),
+    )
+    expect(notModified.status).toBe(304)
+
+    // RFC 7233 HTTP Range returns 206 Partial Content
+    const ranged = await router.handle(
+      new Request(`http://localhost:8787${uploaded.result.asset.url}`, {
+        headers: { Range: 'bytes=0-15' },
+      }),
+    )
+    expect(ranged.status).toBe(206)
+    expect(ranged.headers.get('Content-Range')).toBe(`bytes 0-15/${fullBytes.length}`)
+    expect(Number(ranged.headers.get('Content-Length'))).toBe(16)
+    const sliceBytes = new Uint8Array(await ranged.arrayBuffer())
+    expect(sliceBytes).toEqual(fullBytes.slice(0, 16))
+
+    // Out-of-bounds range returns 416
+    const badRange = await router.handle(
+      new Request(`http://localhost:8787${uploaded.result.asset.url}`, {
+        headers: { Range: 'bytes=999999-1000000' },
+      }),
+    )
+    expect(badRange.status).toBe(416)
 
     // Path traversal blocked
     const traversal = await router.handle(new Request('http://localhost:8787/assets/../../package.json'))
@@ -92,5 +134,25 @@ describe('HTTP Transport Layer', () => {
     // Unknown route returns 404
     const notFound = await router.handle(new Request('http://localhost:8787/unknown'))
     expect(notFound.status).toBe(404)
+
+    // Server-Timing & gzip compression for large action responses (>2KB)
+    const detailRes = await router.handle(
+      new Request('http://localhost:8787/actions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept-Encoding': 'gzip, deflate',
+        },
+        body: JSON.stringify({ action: 'getProfileDetail', input: { id: profileId } }),
+      }),
+    )
+    expect(detailRes.status).toBe(200)
+    expect(detailRes.headers.get('Server-Timing')).toMatch(/^action;dur=/)
+    expect(detailRes.headers.get('Content-Encoding')).toBe('gzip')
+    const gzBytes = new Uint8Array(await detailRes.arrayBuffer())
+    const decoded = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(gzBytes))) as {
+      result: { profile: { id: string } }
+    }
+    expect(decoded.result.profile.id).toBe(profileId)
   })
 })

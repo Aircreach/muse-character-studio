@@ -1,7 +1,7 @@
-import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react'
+import { memo, useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { SETTINGS_GROUPS, type CharacterSettings } from '../../../../../shared'
 
-export function ChapterStrip({
+export const ChapterStrip = memo(function ChapterStrip({
   merged,
   activeSection,
   onSelectSection,
@@ -42,7 +42,7 @@ export function ChapterStrip({
     <nav ref={stripRef} className="chapter-strip" aria-label="设定章节导航">
       {SETTINGS_GROUPS.map((g) => {
         const filled = g.fields.filter((f) => String(merged[f.key] ?? '').trim().length > 0).length
-        const pct = Math.round((filled / Math.max(g.fields.length, 1)) * 100)
+        const ratio = filled / Math.max(g.fields.length, 1)
         return (
           <a
             key={g.id}
@@ -59,7 +59,7 @@ export function ChapterStrip({
             <span className="num">
               {filled}/{g.fields.length}
             </span>
-            <span className="chapter-pill-bar" style={{ width: `${pct}%` }} aria-hidden />
+            <span className="chapter-pill-bar" style={{ transform: `scaleX(${ratio.toFixed(3)})` }} aria-hidden />
           </a>
         )
       })}
@@ -77,10 +77,10 @@ export function ChapterStrip({
         <span className="num">{merged.customFields.length}</span>
         <span
           className="chapter-pill-bar"
-          style={{ width: merged.customFields.length > 0 ? '100%' : '0%' }}
+          style={{ transform: `scaleX(${merged.customFields.length > 0 ? 1 : 0})` }}
           aria-hidden
         />
       </a>
     </nav>
   )
-}
+})

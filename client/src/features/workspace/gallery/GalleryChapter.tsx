@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getEffectiveStateKind,
   isStateEffectiveConfigurable,
@@ -8,6 +8,7 @@ import {
   type StateSlot,
   type StudioBackdrop,
 } from '../../../../../shared'
+import { mediaPreloader } from '../../../core/media/media-preloader'
 import { useTheme } from '../../../core/store/theme.store'
 import {
   BackdropSwitcher,
@@ -25,7 +26,7 @@ import { useLoupeNavigation } from './useLoupeNavigation'
 
 export type GalleryMode = 'loupe' | 'contact'
 
-export function GalleryChapter({
+export const GalleryChapter = memo(function GalleryChapter({
   profileId,
   orderedDefs,
   slots,
@@ -61,6 +62,8 @@ export function GalleryChapter({
   const { dark } = useTheme()
   const [selectedStateKey, setSelectedStateKey] = useState<string>('')
   const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next')
+  const [stateSwitchSeq, setStateSwitchSeq] = useState(0)
+  const [modeSwitchSeq, setModeSwitchSeq] = useState(0)
   const [backdrop, setBackdrop] = useState<StudioBackdrop>(() => (dark ? 'black' : 'white'))
   const [splitCompare, setSplitCompare] = useState(false)
   const [filmEdges, setFilmEdges] = useState({ left: false, right: false })
@@ -69,12 +72,20 @@ export function GalleryChapter({
   const filmDeckRef = useRef<HTMLDivElement>(null)
   const filmstripRef = useRef<HTMLDivElement>(null)
 
+  const slotMap = useMemo(() => {
+    const map = new Map<string, StateSlot>()
+    for (const s of slots) map.set(s.stateKey, s)
+    return map
+  }, [slots])
+
   useEffect(() => {
     setBackdrop(dark ? 'black' : 'white')
   }, [dark])
 
   useEffect(() => {
     setSelectedStateKey('')
+    setStateSwitchSeq(0)
+    setModeSwitchSeq(0)
     setSplitCompare(false)
   }, [profileId])
 
@@ -107,7 +118,16 @@ export function GalleryChapter({
   const handleSelectState = useCallback((stateKey: string, dir: 'next' | 'prev') => {
     setSlideDir(dir)
     setSelectedStateKey(stateKey)
+    setStateSwitchSeq((n) => n + 1)
   }, [])
+
+  const handleGalleryModeChange = useCallback(
+    (nextMode: GalleryMode) => {
+      if (nextMode !== galleryMode) setModeSwitchSeq((n) => n + 1)
+      onGalleryModeChange(nextMode)
+    },
+    [galleryMode, onGalleryModeChange],
+  )
 
   const defaultDef = orderedDefs.runtime[0] ?? orderedDefs.all[0]
   const activeDef = orderedDefs.all.find((def) => def.stateKey === selectedStateKey) ?? defaultDef
@@ -126,26 +146,29 @@ export function GalleryChapter({
     onSyncFilmEdges: syncFilmEdges,
   })
 
-  const resolveStateSource = (def: StateDefinition | null | undefined): RuntimeMediaSource | null => {
-    if (!def) return null
-    const kind = getEffectiveStateKind(def)
-    const isCfg = isStateEffectiveConfigurable(def)
-    const slot = slots.find((s) => s.stateKey === def.stateKey)
-    const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
-    const rt = kind === 'runtime_active' && def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+  const resolveStateSource = useCallback(
+    (def: StateDefinition | null | undefined): RuntimeMediaSource | null => {
+      if (!def) return null
+      const kind = getEffectiveStateKind(def)
+      const isCfg = isStateEffectiveConfigurable(def)
+      const slot = slotMap.get(def.stateKey)
+      const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
+      const rt = kind === 'runtime_active' && def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
 
-    if (kind === 'base') return sel ? sourceFromAsset(sel) : null
-    if (kind === 'runtime_active') {
-      if (isCfg) return sel ? sourceFromAsset(sel) : rt
-      return rt
-    }
-    return sel ? sourceFromAsset(sel) : null
-  }
+      if (kind === 'base') return sel ? sourceFromAsset(sel) : null
+      if (kind === 'runtime_active') {
+        if (isCfg) return sel ? sourceFromAsset(sel) : rt
+        return rt
+      }
+      return sel ? sourceFromAsset(sel) : null
+    },
+    [runtimeMedia, slotMap],
+  )
 
   const activeIdx = activeDef ? orderedDefs.all.findIndex((def) => def.stateKey === activeDef.stateKey) : 0
   const prevDef = activeIdx > 0 ? orderedDefs.all[activeIdx - 1] : null
   const nextDef = activeIdx < orderedDefs.all.length - 1 ? orderedDefs.all[activeIdx + 1] : null
-  const activeSlot = slots.find((s) => s.stateKey === activeDef?.stateKey)
+  const activeSlot = activeDef ? slotMap.get(activeDef.stateKey) : undefined
   const activeSlotSelected = activeSlot?.assets.find((a) => a.isSelected) ?? activeSlot?.assets[0]
   const activeKind = activeDef ? getEffectiveStateKind(activeDef) : 'base'
   const activeIsBase = activeKind === 'base'
@@ -155,6 +178,18 @@ export function GalleryChapter({
       ? runtimeMedia.get(activeDef.runtimeStateKey) ?? null
       : null
   const activeLoupeSource = resolveStateSource(activeDef)
+  const prevSource = resolveStateSource(prevDef)
+  const nextSource = resolveStateSource(nextDef)
+
+  // Idle-warm adjacent Loupe states (prev/next) so keyboard & wheel scrubbing is instantaneous
+  useEffect(() => {
+    if (galleryMode !== 'loupe') return
+    for (const src of [nextSource, prevSource]) {
+      if (!src) continue
+      const url = dark && src.darkUrl ? src.darkUrl : src.url
+      mediaPreloader.warm(url, src.kind)
+    }
+  }, [dark, galleryMode, nextSource, prevSource])
 
   const activeEmpty =
     activeKind === 'base'
@@ -172,14 +207,19 @@ export function GalleryChapter({
           : { title: '非独立运行时槽位', note: '由 Muse 内部动画派生，无独立媒体文件。', icon: 'layers' as const }
 
   return (
-    <div key={galleryMode} className="gallery-mode-stage" data-mode={galleryMode}>
+    <div
+      key={galleryMode}
+      className="gallery-mode-stage"
+      data-mode={galleryMode}
+      data-animated={modeSwitchSeq > 0 ? 'true' : 'false'}
+    >
       {galleryMode === 'loupe' && activeDef ? (
         <div className="stack" style={{ gap: 16 }}>
           <div className="loupe-bar">
             <Segmented
               ariaLabel="切换浏览模式"
               value={galleryMode}
-              onChange={(v) => onGalleryModeChange(v as GalleryMode)}
+              onChange={(v) => handleGalleryModeChange(v as GalleryMode)}
               options={[
                 { value: 'loupe', label: '大图浏览' },
                 { value: 'contact', label: '网格总览', icon: 'grid' },
@@ -218,6 +258,7 @@ export function GalleryChapter({
             backdrop={backdrop}
             splitCompare={splitCompare}
             slideDir={slideDir}
+            animateSlide={stateSwitchSeq > 0}
             activeDef={activeDef}
             activeIdx={activeIdx}
             totalCount={orderedDefs.all.length}
@@ -228,8 +269,8 @@ export function GalleryChapter({
             activeEmpty={activeEmpty}
             prevDef={prevDef}
             nextDef={nextDef}
-            prevSource={resolveStateSource(prevDef)}
-            nextSource={resolveStateSource(nextDef)}
+            prevSource={prevSource}
+            nextSource={nextSource}
             onSelectState={handleSelectState}
             onPreview={onPreview}
           />
@@ -239,7 +280,7 @@ export function GalleryChapter({
             stripRef={filmstripRef}
             edges={filmEdges}
             orderedDefs={orderedDefs}
-            slots={slots}
+            slotMap={slotMap}
             runtimeMedia={runtimeMedia}
             activeStateKey={activeDef.stateKey}
             onSyncEdges={syncFilmEdges}
@@ -264,10 +305,10 @@ export function GalleryChapter({
       ) : (
         <ContactSheetGrid
           orderedDefs={orderedDefs}
-          slots={slots}
+          slotMap={slotMap}
           runtimeMedia={runtimeMedia}
           capabilities={capabilities}
-          onSwitchMode={onGalleryModeChange}
+          onSwitchMode={handleGalleryModeChange}
           onPreview={onPreview}
           onSelectAsset={onSelectAsset}
           onUpload={onUpload}
@@ -277,4 +318,4 @@ export function GalleryChapter({
       )}
     </div>
   )
-}
+})

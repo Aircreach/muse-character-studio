@@ -18,7 +18,6 @@
     overflow-x: hidden;
   }
   button, input, textarea, select { font: inherit; color: inherit; }
-  button, [role="button"], summary, label.search-field { cursor: pointer; }
   input, textarea { caret-color: var(--flame); }
   ::placeholder { color: var(--ink-3); opacity: 1; }
   ::selection { background: var(--flame-soft); color: var(--ink); }

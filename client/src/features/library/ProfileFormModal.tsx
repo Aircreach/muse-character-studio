@@ -83,8 +83,8 @@ export function ProfileFormModal({
           <Button variant="ghost" onClick={onClose}>
             取消
           </Button>
-          <Button variant="primary" disabled={busy || !name.trim()} onClick={handleSubmit}>
-            <Icon name={isCreate ? 'plus' : 'check'} size={14} />
+          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={handleSubmit}>
+            {!busy ? <Icon name={isCreate ? 'plus' : 'check'} size={14} /> : null}
             {busy ? (isCreate ? '创建中…' : '保存中…') : isCreate ? '创建并进入画室' : '保存资料'}
           </Button>
         </div>

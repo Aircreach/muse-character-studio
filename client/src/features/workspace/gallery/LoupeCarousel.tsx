@@ -14,6 +14,7 @@ export function LoupeCarousel({
   backdrop,
   splitCompare,
   slideDir,
+  animateSlide = false,
   activeDef,
   activeIdx,
   totalCount,
@@ -33,6 +34,7 @@ export function LoupeCarousel({
   backdrop: StudioBackdrop
   splitCompare: boolean
   slideDir: 'next' | 'prev'
+  animateSlide?: boolean
   activeDef: StateDefinition
   activeIdx: number
   totalCount: number
@@ -88,7 +90,12 @@ export function LoupeCarousel({
             runtimeEmptyNote={activeEmpty.note}
           />
         ) : (
-          <div key={activeDef.stateKey} className="loupe-stage-inner" data-dir={slideDir}>
+          <div
+            key={activeDef.stateKey}
+            className="loupe-stage-inner"
+            data-dir={slideDir}
+            data-animated={animateSlide ? 'true' : 'false'}
+          >
             <RuntimeMedia
               source={activeLoupeSource}
               emptyTitle={activeEmpty.title}

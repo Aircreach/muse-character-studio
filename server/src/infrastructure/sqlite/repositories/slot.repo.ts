@@ -51,14 +51,33 @@ export class SqliteSlotRepository implements SlotRepository {
   }
 
   countConfiguredSlots(profileId: string, configurableStateKeys: string[]): number {
-    let configured = 0
-    for (const key of configurableStateKeys) {
-      const sel = this.db
-        .query('SELECT 1 AS x FROM state_links WHERE profile_id = ? AND state_key = ? AND is_selected = 1 LIMIT 1')
-        .get(profileId, key)
-      if (sel) configured += 1
+    if (configurableStateKeys.length === 0) return 0
+    const placeholders = configurableStateKeys.map(() => '?').join(',')
+    const row = this.db
+      .query(
+        `SELECT COUNT(DISTINCT state_key) AS n FROM state_links
+          WHERE profile_id = ? AND is_selected = 1 AND state_key IN (${placeholders})`,
+      )
+      .get(profileId, ...configurableStateKeys) as { n: number }
+    return row.n
+  }
+
+  countConfiguredSlotsByProfiles(profileIds: string[], configurableStateKeys: string[]): Map<string, number> {
+    const map = new Map<string, number>()
+    if (profileIds.length === 0 || configurableStateKeys.length === 0) return map
+    const pHolders = profileIds.map(() => '?').join(',')
+    const kHolders = configurableStateKeys.map(() => '?').join(',')
+    const rows = this.db
+      .query(
+        `SELECT profile_id, COUNT(DISTINCT state_key) AS n FROM state_links
+          WHERE profile_id IN (${pHolders}) AND is_selected = 1 AND state_key IN (${kHolders})
+          GROUP BY profile_id`,
+      )
+      .all(...profileIds, ...configurableStateKeys) as Array<{ profile_id: string; n: number }>
+    for (const row of rows) {
+      map.set(row.profile_id, row.n)
     }
-    return configured
+    return map
   }
 
   upsertLink(
@@ -110,19 +129,53 @@ export class SqliteSlotRepository implements SlotRepository {
   }
 
   buildSlot(profileId: string, stateKey: string): StateSlot {
-    const links = this.db
-      .query('SELECT * FROM state_links WHERE profile_id = ? AND state_key = ? ORDER BY created_at ASC')
-      .all(profileId, stateKey) as DbLinkRow[]
+    const rows = this.db
+      .query(
+        `SELECT a.*, sl.id AS link_id, sl.is_selected AS link_is_selected
+           FROM state_links sl
+           INNER JOIN assets a ON a.id = sl.asset_id AND a.status = 'asset'
+          WHERE sl.profile_id = ? AND sl.state_key = ?
+          ORDER BY sl.created_at ASC`,
+      )
+      .all(profileId, stateKey) as Array<DbAssetRow & { link_id: string; link_is_selected: number }>
     const assets: StateSlot['assets'] = []
     let selectedAssetId: string | null = null
-    for (const link of links) {
-      const asset = this.db
-        .query("SELECT * FROM assets WHERE id = ? AND status = 'asset'")
-        .get(link.asset_id) as DbAssetRow | null
-      if (!asset) continue
-      if (link.is_selected === 1) selectedAssetId = asset.id
-      assets.push({ ...assetRowToDomain(asset, ''), linkId: link.id, isSelected: link.is_selected === 1 })
+    for (const row of rows) {
+      if (row.link_is_selected === 1) selectedAssetId = row.id
+      assets.push({ ...assetRowToDomain(row, ''), linkId: row.link_id, isSelected: row.link_is_selected === 1 })
     }
     return { stateKey, selectedAssetId, assets }
+  }
+
+  buildSlotsByProfile(profileId: string, stateKeys: string[]): StateSlot[] {
+    const rows = this.db
+      .query(
+        `SELECT a.*, sl.id AS link_id, sl.state_key AS link_state_key, sl.is_selected AS link_is_selected
+           FROM state_links sl
+           INNER JOIN assets a ON a.id = sl.asset_id AND a.status = 'asset'
+          WHERE sl.profile_id = ?
+          ORDER BY sl.created_at ASC`,
+      )
+      .all(profileId) as Array<DbAssetRow & { link_id: string; link_state_key: string; link_is_selected: number }>
+
+    const grouped = new Map<string, { selectedAssetId: string | null; assets: StateSlot['assets'] }>()
+    for (const row of rows) {
+      let bucket = grouped.get(row.link_state_key)
+      if (!bucket) {
+        bucket = { selectedAssetId: null, assets: [] }
+        grouped.set(row.link_state_key, bucket)
+      }
+      if (row.link_is_selected === 1) bucket.selectedAssetId = row.id
+      bucket.assets.push({ ...assetRowToDomain(row, ''), linkId: row.link_id, isSelected: row.link_is_selected === 1 })
+    }
+
+    return stateKeys.map((stateKey) => {
+      const bucket = grouped.get(stateKey)
+      return {
+        stateKey,
+        selectedAssetId: bucket?.selectedAssetId ?? null,
+        assets: bucket?.assets ?? [],
+      }
+    })
   }
 }

@@ -1,5 +1,6 @@
-// client/src/core/store/notices.store.ts — [Observer Pattern]
+// client/src/core/store/notices.store.ts — [Observer + Selector Pattern]
 // Decouples ephemeral toast notifications & recent activity feed from component prop-drilling.
+// Caches immutable snapshot slices for referentially stable React 19 useSyncExternalStore subscriptions.
 
 import { useCallback, useSyncExternalStore } from 'react'
 
@@ -10,12 +11,13 @@ export interface NoticeItem {
 
 interface NoticeState {
   readonly toast: string | null
+  readonly toastEntry: NoticeItem | null
   readonly notices: readonly NoticeItem[]
 }
 
 const MAX_NOTICES = 8
 const TOAST_DURATION_MS = 3200
-const INITIAL_STATE: NoticeState = { toast: null, notices: [] }
+const INITIAL_STATE: NoticeState = { toast: null, toastEntry: null, notices: [] }
 
 const listeners = new Set<() => void>()
 let state: NoticeState = INITIAL_STATE
@@ -28,9 +30,11 @@ function emit() {
 
 export function pushNotice(text: string): void {
   nextNoticeId += 1
+  const entry: NoticeItem = { id: nextNoticeId, text }
   state = {
     toast: text,
-    notices: [{ id: nextNoticeId, text }, ...state.notices].slice(0, MAX_NOTICES),
+    toastEntry: entry,
+    notices: [entry, ...state.notices].slice(0, MAX_NOTICES),
   }
   emit()
 
@@ -38,7 +42,7 @@ export function pushNotice(text: string): void {
     if (toastTimer != null) window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => {
       toastTimer = null
-      state = { ...state, toast: null }
+      state = { ...state, toast: null, toastEntry: null }
       emit()
     }, TOAST_DURATION_MS)
   }
@@ -60,8 +64,23 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+const getToastSnapshot = () => state.toastEntry
+const getNullSnapshot = () => null
+const getNoticesSnapshot = () => state.notices
+const getInitialNoticesSnapshot = () => INITIAL_STATE.notices
+const getFullSnapshot = () => state
+const getInitialFullSnapshot = () => INITIAL_STATE
+
+export function useToast(): NoticeItem | null {
+  return useSyncExternalStore(subscribe, getToastSnapshot, getNullSnapshot)
+}
+
+export function useNoticeList(): readonly NoticeItem[] {
+  return useSyncExternalStore(subscribe, getNoticesSnapshot, getInitialNoticesSnapshot)
+}
+
 export function useNotices() {
-  const snapshot = useSyncExternalStore(subscribe, () => state, () => INITIAL_STATE)
+  const snapshot = useSyncExternalStore(subscribe, getFullSnapshot, getInitialFullSnapshot)
   const push = useCallback((text: string) => pushNotice(text), [])
   return {
     toast: snapshot.toast,

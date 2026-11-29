@@ -31,29 +31,69 @@ export class ProfileService {
     return record
   }
 
-  toDomain(record: ProfileRecord): CharacterProfile {
-    const assetCount = this.repos.assets.countUsableAssets(record.id)
-    const defs = projectStateDefinitions(this.repos.stateDefs.listAll(), this.getMuse().getCapabilities())
+  toDomainBatch(
+    records: ProfileRecord[],
+    preloaded?: { activeProfileId?: string | null; capabilities?: ReturnType<MuseRuntimeProvider['getCapabilities']> },
+  ): CharacterProfile[] {
+    if (records.length === 0) return []
+    const capabilities = preloaded?.capabilities ?? this.getMuse().getCapabilities()
+    const activeProfileId =
+      preloaded && 'activeProfileId' in preloaded
+        ? (preloaded.activeProfileId ?? null)
+        : this.repos.activations.getActiveProfileId()
+    const defs = projectStateDefinitions(this.repos.stateDefs.listAll(), capabilities)
     const configurableKeys = defs.filter(isStateEffectiveConfigurable).map((d) => d.stateKey)
-    const configuredStates = this.repos.slots.countConfiguredSlots(record.id, configurableKeys)
-    const coverAsset = record.coverAssetId ? this.repos.assets.findById(record.coverAssetId) : null
-    const coverUrl = coverAsset ? `/assets/${coverAsset.profileId}/${coverAsset.id}.${coverAsset.format}` : null
 
-    return profileRecordToDomain(record, {
-      assetCount,
-      configuredStates,
-      totalStates: configurableKeys.length,
-      isActive: this.repos.activations.getActiveProfileId() === record.id,
-      coverUrl,
+    const profileIds = records.map((r) => r.id)
+    const coverAssetIds = records.map((r) => r.coverAssetId).filter((id): id is string => Boolean(id))
+
+    const assetCounts = this.repos.assets.countUsableAssetsByProfiles(profileIds)
+    const configuredCounts = this.repos.slots.countConfiguredSlotsByProfiles(profileIds, configurableKeys)
+    const coverAssets = this.repos.assets.findByIds(coverAssetIds)
+
+    return records.map((record) => {
+      const coverAsset = record.coverAssetId ? coverAssets.get(record.coverAssetId) ?? null : null
+      const coverUrl = coverAsset ? `/assets/${coverAsset.profileId}/${coverAsset.id}.${coverAsset.format}` : null
+      return profileRecordToDomain(record, {
+        assetCount: assetCounts.get(record.id) ?? 0,
+        configuredStates: configuredCounts.get(record.id) ?? 0,
+        totalStates: configurableKeys.length,
+        isActive: activeProfileId === record.id,
+        coverUrl,
+      })
     })
+  }
+
+  toDomain(record: ProfileRecord): CharacterProfile {
+    return this.toDomainBatch([record])[0]
   }
 
   getDetail(profileId: string): ProfileDetail {
     const record = this.requireRecord(profileId)
+    const capabilities = this.getMuse().getCapabilities()
+    const activeProfileId = this.repos.activations.getActiveProfileId()
+    const stateDefs = projectStateDefinitions(this.repos.stateDefs.listAll(), capabilities)
+    const configurableKeys = stateDefs.filter(isStateEffectiveConfigurable).map((d) => d.stateKey)
+
     const settings = this.repos.settings.findByProfileId(profileId)
-    const profile = this.toDomain(record)
-    const stateDefs = projectStateDefinitions(this.repos.stateDefs.listAll(), this.getMuse().getCapabilities())
-    const slots = stateDefs.map((d) => this.repos.slots.buildSlot(profileId, d.stateKey))
+    const assetCount = this.repos.assets.countUsableAssets(profileId)
+    const configuredStates = this.repos.slots.countConfiguredSlots(profileId, configurableKeys)
+    const coverAsset = record.coverAssetId ? this.repos.assets.findById(record.coverAssetId) : null
+    const coverUrl = coverAsset ? `/assets/${coverAsset.profileId}/${coverAsset.id}.${coverAsset.format}` : null
+    const isActive = activeProfileId === profileId
+
+    const profile = profileRecordToDomain(record, {
+      assetCount,
+      configuredStates,
+      totalStates: configurableKeys.length,
+      isActive,
+      coverUrl,
+    })
+
+    const slots = this.repos.slots.buildSlotsByProfile(
+      profileId,
+      stateDefs.map((d) => d.stateKey),
+    )
     const assets = this.repos.assets.listUsableAssetsByProfile(profileId).map((a) => this.repos.assets.toDomain(a, ''))
     const candidates = this.repos.assets.listCandidatesByProfile(profileId)
     const references = this.repos.references.listReferenceAssets(profileId)
@@ -71,7 +111,7 @@ export class ProfileService {
       references,
       jobs,
       activations,
-      isActive: this.repos.activations.getActiveProfileId() === profileId,
+      isActive,
     }
   }
 

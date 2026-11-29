@@ -1,8 +1,11 @@
 // server/src/transport/server.ts — HTTP Server adapter wiring Router -> ActionBus & StaticAssetMounts.
+// Eagerly warms DI container, supports native gzip compression on large JSON responses,
+// and emits Server-Timing headers for transparent latency observability.
 
 import { join } from 'node:path'
 import { dispatchAction, type ActionContext } from '../actions'
 import { createLocalMuseProvider } from '../adapters/muse'
+import { createStudioContainer } from '../core/container'
 import { HttpRouter } from './router'
 import { createStaticAssetsHandler } from './static-assets'
 
@@ -12,8 +15,40 @@ export interface HttpServerOptions {
   runtimeMediaDir?: string
 }
 
+const GZIP_MIN_BYTES = 2048
+
+function buildActionJsonResponse(req: Request, payload: unknown, durMs: number): Response {
+  const json = JSON.stringify(payload)
+  const rawBytes = new TextEncoder().encode(json)
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Server-Timing': `action;dur=${durMs.toFixed(2)}`,
+    Vary: 'Accept-Encoding',
+  }
+
+  const acceptEncoding = req.headers.get('accept-encoding') ?? ''
+  if (rawBytes.byteLength >= GZIP_MIN_BYTES && /\bgzip\b/i.test(acceptEncoding)) {
+    const compressed = Bun.gzipSync(rawBytes)
+    headers['Content-Encoding'] = 'gzip'
+    headers['Content-Length'] = String(compressed.byteLength)
+    return new Response(compressed, { status: 200, headers })
+  }
+
+  headers['Content-Length'] = String(rawBytes.byteLength)
+  return new Response(rawBytes, { status: 200, headers })
+}
+
 export function createHttpRouter(ctx: ActionContext, options: HttpServerOptions): HttpRouter {
   const muse = ctx.muse ?? createLocalMuseProvider(ctx.projectRoot)
+  if (!ctx.container) {
+    ctx.container = createStudioContainer({
+      db: ctx.db,
+      projectRoot: ctx.projectRoot,
+      assetsDir: ctx.assetsDir,
+      muse,
+    })
+    ctx.muse = ctx.container.muse
+  }
   const runtimeMediaDir = options.runtimeMediaDir ?? join(ctx.projectRoot, 'server/data/runtime-media')
 
   const router = new HttpRouter()
@@ -32,15 +67,13 @@ export function createHttpRouter(ctx: ActionContext, options: HttpServerOptions)
     })
   })
 
-  router.prefix(
-    'GET',
-    '/assets/',
-    createStaticAssetsHandler({
-      assetsDir: ctx.assetsDir,
-      runtimeMediaDir,
-      projectRoot: ctx.projectRoot,
-    }),
-  )
+  const staticAssetsHandler = createStaticAssetsHandler({
+    assetsDir: ctx.assetsDir,
+    runtimeMediaDir,
+    projectRoot: ctx.projectRoot,
+  })
+  router.prefix('GET', '/assets/', staticAssetsHandler)
+  router.prefix('HEAD', '/assets/', staticAssetsHandler)
 
   router.exact('POST', '/actions', async (req) => {
     let body: unknown
@@ -55,12 +88,13 @@ export function createHttpRouter(ctx: ActionContext, options: HttpServerOptions)
       return Response.json({ error: '缺少 action（需要 { action, input }）' }, { status: 400 })
     }
 
+    const start = performance.now()
     try {
       const result = await dispatchAction(ctx, action, input ?? {})
-      return Response.json({ result })
+      return buildActionJsonResponse(req, { result }, performance.now() - start)
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
-      return Response.json({ error: message })
+      return buildActionJsonResponse(req, { error: message }, performance.now() - start)
     }
   })
 

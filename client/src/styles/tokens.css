@@ -20,13 +20,13 @@
   position: fixed;
   z-index: 10000;
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(0.01);
   border-radius: 999px;
   border: 2px solid var(--wave-ring, var(--flame));
   box-shadow:
     0 0 28px 2px var(--wave-glow, var(--flame-glow)),
     inset 0 0 22px 0 var(--wave-glow, var(--flame-glow));
-  will-change: width, height, opacity;
+  will-change: transform, opacity;
 }
 
 /* ---------- GLOBAL APPEARANCE PRESETS (RADIUS / FONT / SIZE / FX) ---------- */

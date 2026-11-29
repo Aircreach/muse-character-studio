@@ -56,6 +56,7 @@ export function useProfileDetail(profileId: string | null) {
     queryKey: profileId ? studioKeys.profile(profileId) : studioKeys.profileNone,
     queryFn: () => api.getProfileDetail({ id: profileId! }),
     enabled: Boolean(profileId),
+    staleTime: 30_000,
   })
 }
 
@@ -66,6 +67,21 @@ export function useCapabilitiesQuery() {
     retry: false,
     staleTime: 5 * 60 * 1000,
   })
+}
+
+export function usePrefetchProfileDetail() {
+  const qc = useQueryClient()
+  return useCallback(
+    (profileId: string | null | undefined) => {
+      if (!profileId) return
+      void qc.prefetchQuery({
+        queryKey: studioKeys.profile(profileId),
+        queryFn: () => api.getProfileDetail({ id: profileId }),
+        staleTime: 30_000,
+      })
+    },
+    [qc],
+  )
 }
 
 export function useInvalidateStudio(profileId?: string) {

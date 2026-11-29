@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import {
   getEffectiveStateKind,
   type Capabilities,
@@ -8,9 +9,9 @@ import {
 import { Badge, Segmented, type RuntimeMediaSource } from '../../../ui'
 import { GalleryCard } from './GalleryCard'
 
-export function ContactSheetGrid({
+export const ContactSheetGrid = memo(function ContactSheetGrid({
   orderedDefs,
-  slots,
+  slotMap,
   runtimeMedia,
   capabilities,
   onSwitchMode,
@@ -21,7 +22,7 @@ export function ContactSheetGrid({
   onGoGenerate,
 }: {
   orderedDefs: GroupedStateDefs
-  slots: StateSlot[]
+  slotMap: Map<string, StateSlot>
   runtimeMedia: Map<string, RuntimeMediaSource>
   capabilities: Capabilities | null
   onSwitchMode: (mode: 'loupe' | 'contact') => void
@@ -38,13 +39,13 @@ export function ContactSheetGrid({
       <GalleryCard
         key={def.stateKey}
         def={def}
-        slot={slots.find((s) => s.stateKey === def.stateKey)}
+        slot={slotMap.get(def.stateKey)}
         runtimeMedia={rt}
         onPreview={onPreview}
-        onSelectAsset={(assetId) => onSelectAsset(def.stateKey, assetId)}
-        onUpload={() => onUpload(def.stateKey)}
+        onSelectAsset={onSelectAsset}
+        onUpload={onUpload}
         onGenerate={onGoGenerate}
-        onReplace={() => onReplace(def.stateKey)}
+        onReplace={onReplace}
       />
     )
   }
@@ -80,8 +81,8 @@ export function ContactSheetGrid({
             <h2 className="sheet-heading">02 · 动态状态（{orderedDefs.runtime.length}）</h2>
             <span className="meta">
               {capabilities?.independentStateAssets
-                ? '独立状态模式：各状态支持独立上传与替换素材，点击画面可全屏预览'
-                : '由 Muse 运行时能力矩阵声明并自动驱动，点击可全屏预览'}
+                ? '独立状态模式：各状态支持独立上传与替换素材，悬停播放，点击全屏预览'
+                : '由 Muse 运行时能力矩阵声明并自动驱动，悬停动态播放，点击全屏预览'}
             </span>
           </div>
           <div className="gallery-grid">{orderedDefs.runtime.map(renderCard)}</div>
@@ -103,4 +104,4 @@ export function ContactSheetGrid({
       ) : null}
     </div>
   )
-}
+})

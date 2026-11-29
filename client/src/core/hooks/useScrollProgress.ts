@@ -1,6 +1,8 @@
-// client/src/core/hooks/useScrollProgress.ts — Zero-re-render rAF radial scroll progress tracker.
+// client/src/core/hooks/useScrollProgress.ts — Zero-re-render radial scroll progress tracker
+// coordinated through the unified global FrameScheduler.
 
 import { useEffect, type RefObject } from 'react'
+import { frameScheduler } from '../motion'
 
 export function useScrollProgress({
   canvasRef,
@@ -18,11 +20,9 @@ export function useScrollProgress({
   useEffect(() => {
     const canvasEl = canvasRef.current
     const circumference = 2 * Math.PI * radius
-    let rafId = 0
     let lastPct = -1
 
     const applyPct = () => {
-      rafId = 0
       let pct = 100
       if (canvasEl && canvasEl.scrollHeight > canvasEl.clientHeight + 4) {
         const max = Math.max(canvasEl.scrollHeight - canvasEl.clientHeight, 1)
@@ -32,7 +32,7 @@ export function useScrollProgress({
         const max = Math.max(doc.scrollHeight - window.innerHeight, 0)
         pct = max <= 4 ? 100 : Math.min(100, Math.max(0, Math.round((window.scrollY / max) * 100)))
       }
-      if (pct === lastPct) return
+      if (pct === lastPct) return false
       lastPct = pct
       if (circleRef.current) {
         circleRef.current.style.strokeDashoffset = String(circumference * (1 - pct / 100))
@@ -40,11 +40,11 @@ export function useScrollProgress({
       if (textRef.current) {
         textRef.current.textContent = `${String(pct).padStart(3, '0')}%`
       }
+      return false
     }
 
-    const schedule = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(applyPct)
-    }
+    const task = frameScheduler.register(applyPct)
+    const schedule = () => task.wake()
 
     applyPct()
     canvasEl?.addEventListener('scroll', schedule, { passive: true })
@@ -54,7 +54,7 @@ export function useScrollProgress({
       canvasEl?.removeEventListener('scroll', schedule)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
-      if (rafId) window.cancelAnimationFrame(rafId)
+      task.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasRef, circleRef, radius, textRef, ...deps])

@@ -1,9 +1,12 @@
+import { memo, useMemo, useRef } from 'react'
 import type { CharacterProfile } from '../../../../shared'
+import { usePrefetchProfileDetail } from '../../core/hooks/useStudioQueries'
 import type { BrandTheme } from '../../core/store/theme.store'
 import { formatShortId } from '../../core/utils/format'
 import { BrandCardFace, Icon, RuntimeMedia, sourceFromCoverUrl, type RuntimeMediaSource } from '../../ui'
+import { useSpatialTilt } from './useSpatialTilt'
 
-export function ActivePlinth({
+export const ActivePlinth = memo(function ActivePlinth({
   profile,
   theme,
   runtimeBase,
@@ -16,20 +19,46 @@ export function ActivePlinth({
   liveIdle: RuntimeMediaSource | null
   onOpen: (id: string) => void
 }) {
+  const plinthRef = useRef<HTMLElement>(null)
+  const specularRef = useRef<HTMLDivElement>(null)
+  const prefetchProfile = usePrefetchProfileDetail()
+  const tilt = useSpatialTilt(plinthRef, {
+    maxTiltDeg: 2.4,
+    damping: 0.13,
+    liftPx: -2,
+    specularRef,
+  })
+
   const configured = profile.progress?.configured ?? 0
   const total = profile.progress?.total ?? 1
   const pct = Math.round((configured / Math.max(total, 1)) * 100)
-  const coverSource =
-    liveIdle && !profile.coverUrl
-      ? liveIdle
-      : sourceFromCoverUrl(profile.coverUrl ?? '/assets/runtime/base.webp', `${profile.name} 头像`, runtimeBase)
+
+  const coverSource = useMemo(
+    () =>
+      liveIdle && !profile.coverUrl
+        ? liveIdle
+        : sourceFromCoverUrl(profile.coverUrl ?? '/assets/runtime/base.webp', `${profile.name} 头像`, runtimeBase),
+    [liveIdle, profile.coverUrl, profile.name, runtimeBase],
+  )
 
   return (
-    <section className="active-plinth reg-frame" aria-label="当前使用角色">
+    <section
+      ref={plinthRef}
+      className="active-plinth reg-frame"
+      data-context-profile-id={profile.id}
+      aria-label="当前使用角色"
+      onPointerEnter={() => prefetchProfile(profile.id)}
+      onFocus={() => prefetchProfile(profile.id)}
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={tilt.onPointerLeave}
+    >
       <div className="plinth-bg-beam" aria-hidden />
+      <div ref={specularRef} className="plinth-specular-wash" aria-hidden />
       <button type="button" className="plinth-hit" onClick={() => onOpen(profile.id)}>
         <div className="plinth-alcove">
+          <div className="plinth-alcove-beam" aria-hidden />
           <div className="plinth-alcove-halo" aria-hidden />
+          <div className="plinth-alcove-floor" aria-hidden />
           <div className="plinth-alcove-star" aria-hidden>
             <Icon name={theme === 'blackrock' ? 'brsStar' : 'mark'} size={94} />
           </div>
@@ -47,7 +76,11 @@ export function ActivePlinth({
           </div>
 
           <div className="plinth-name-row">
-            <h2 className="plinth-name">{profile.name}</h2>
+            <h2 className="plinth-name">
+              <span className="type-sculpted-title" data-text={profile.name}>
+                {profile.name}
+              </span>
+            </h2>
             {profile.subtitle ? <span className="plinth-sub">{profile.subtitle}</span> : null}
           </div>
 
@@ -67,8 +100,14 @@ export function ActivePlinth({
         </div>
 
         <div className="plinth-wing">
-          <div className="plinth-mini-card" aria-hidden>
-            <BrandCardFace theme={theme} size="xs" />
+          <div className="plinth-mini-stage" aria-hidden>
+            <span className="plinth-mini-shadow" />
+            <div className="plinth-mini-card">
+              <span className="plinth-mini-edge" />
+              <div className="plinth-mini-face">
+                <BrandCardFace theme={theme} size="xs" />
+              </div>
+            </div>
           </div>
 
           <div className="plinth-wing-meta">
@@ -80,7 +119,7 @@ export function ActivePlinth({
                 </span>
               </div>
               <div className="plate-progress" aria-hidden>
-                <span style={{ width: `${pct}%` }} />
+                <span style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
             </div>
             <span className="plinth-cta">
@@ -92,4 +131,4 @@ export function ActivePlinth({
       </button>
     </section>
   )
-}
+})

@@ -11,6 +11,7 @@ const ENTER_DURATION_MS = 920
 const ENTER_SWAP_MS = 460
 const LEAVE_DURATION_MS = 600
 const LEAVE_SWAP_MS = 275
+const IDLE_EVICT_MS = 8000
 
 export function useCardFlipStage({
   enabled,
@@ -28,6 +29,7 @@ export function useCardFlipStage({
   const intentTimer = useRef<number | null>(null)
   const swapTimer = useRef<number | null>(null)
   const endTimer = useRef<number | null>(null)
+  const evictTimer = useRef<number | null>(null)
   const rafRef = useRef<number | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -49,10 +51,24 @@ export function useCardFlipStage({
       window.clearTimeout(endTimer.current)
       endTimer.current = null
     }
+    if (evictTimer.current != null) {
+      window.clearTimeout(evictTimer.current)
+      evictTimer.current = null
+    }
     if (rafRef.current != null) {
       window.cancelAnimationFrame(rafRef.current)
       rafRef.current = null
     }
+  }, [])
+
+  const scheduleIdleEvict = useCallback(() => {
+    if (evictTimer.current != null) window.clearTimeout(evictTimer.current)
+    evictTimer.current = window.setTimeout(() => {
+      evictTimer.current = null
+      if (!hoveredRef.current && spinPhaseRef.current === 'idle') {
+        setMountLive(false)
+      }
+    }, IDLE_EVICT_MS)
   }, [])
 
   useEffect(() => clearTimers, [clearTimers])
@@ -132,6 +148,7 @@ export function useCardFlipStage({
     if (spinPhaseRef.current === 'idle') {
       videoRef.current?.pause()
       setShowLiveFace(false)
+      scheduleIdleEvict()
       return
     }
 
@@ -156,9 +173,10 @@ export function useCardFlipStage({
             /* ignore */
           }
         }
+        scheduleIdleEvict()
       }
     }, LEAVE_DURATION_MS)
-  }, [clearTimers, updateSpinPhase])
+  }, [clearTimers, scheduleIdleEvict, updateSpinPhase])
 
   return {
     mountLive,

@@ -1,9 +1,12 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+// client/src/ui/media/SplitCompareStage.tsx — Zero-re-render GPU split-curtain comparison slider.
+// Drives clip-path and divider transforms directly via DOM refs during drag, committing ARIA state on settle.
+
+import { memo, useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Icon } from '../icons'
 import type { RuntimeMediaSource } from './media-source'
 import { RuntimeMedia } from './RuntimeMedia'
 
-export function SplitCompareStage({
+export const SplitCompareStage = memo(function SplitCompareStage({
   localSource,
   runtimeSource,
   runtimeEmptyTitle,
@@ -14,64 +17,93 @@ export function SplitCompareStage({
   runtimeEmptyTitle: string
   runtimeEmptyNote: string
 }) {
-  const [pos, setPos] = useState(50)
-  const [isDragging, setIsDragging] = useState(false)
+  const [committedPos, setCommittedPos] = useState(50)
+  const posRef = useRef(50)
   const containerRef = useRef<HTMLDivElement>(null)
-  const dragging = useRef(false)
+  const localLayerRef = useRef<HTMLDivElement>(null)
+  const dividerRef = useRef<HTMLDivElement>(null)
+  const ratioRef = useRef<HTMLSpanElement>(null)
+  const draggingRef = useRef(false)
+  const rectRef = useRef<DOMRect | null>(null)
 
-  const updateFromClientX = (clientX: number) => {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect || rect.width <= 0) return
-    const next = ((clientX - rect.left) / rect.width) * 100
-    setPos(Math.min(96, Math.max(4, next)))
-  }
+  const applyPosToDom = useCallback((next: number) => {
+    const clamped = Math.min(96, Math.max(4, next))
+    posRef.current = clamped
+    const pct = Math.round(clamped)
+    if (localLayerRef.current) {
+      localLayerRef.current.style.clipPath = `inset(0 ${(100 - clamped).toFixed(2)}% 0 0)`
+    }
+    if (dividerRef.current) {
+      dividerRef.current.style.left = `${clamped.toFixed(2)}%`
+    }
+    if (ratioRef.current) {
+      ratioRef.current.textContent = `${pct}% // ${100 - pct}% · 双击居中`
+    }
+  }, [])
+
+  const updateFromClientX = useCallback(
+    (clientX: number) => {
+      const rect = rectRef.current ?? containerRef.current?.getBoundingClientRect() ?? null
+      if (!rect || rect.width <= 0) return
+      rectRef.current = rect
+      applyPosToDom(((clientX - rect.left) / rect.width) * 100)
+    },
+    [applyPosToDom],
+  )
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    dragging.current = true
-    setIsDragging(true)
+    draggingRef.current = true
+    rectRef.current = containerRef.current?.getBoundingClientRect() ?? null
+    if (containerRef.current) containerRef.current.dataset.dragging = 'true'
     e.currentTarget.setPointerCapture(e.pointerId)
     updateFromClientX(e.clientX)
   }
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return
+    if (!draggingRef.current) return
     updateFromClientX(e.clientX)
   }
 
   const onPointerUp = () => {
-    dragging.current = false
-    setIsDragging(false)
+    if (!draggingRef.current) return
+    draggingRef.current = false
+    rectRef.current = null
+    if (containerRef.current) containerRef.current.dataset.dragging = 'false'
+    setCommittedPos(Math.round(posRef.current))
   }
 
-  const pct = Math.round(pos)
+  const setAndCommit = (next: number) => {
+    applyPosToDom(next)
+    setCommittedPos(Math.round(posRef.current))
+  }
 
   return (
     <div
       ref={containerRef}
       className="split-compare-stage"
-      data-dragging={isDragging ? 'true' : 'false'}
+      data-dragging="false"
       role="slider"
       aria-label="左右拖动对比本地素材与 Muse 运行时，双击复位 50%"
       aria-valuemin={4}
       aria-valuemax={96}
-      aria-valuenow={pct}
+      aria-valuenow={committedPos}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={() => setPos(50)}
+      onDoubleClick={() => setAndCommit(50)}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 1 : 5
         if (e.key === 'ArrowLeft') {
           e.preventDefault()
-          setPos((v) => Math.max(4, v - step))
+          setAndCommit(posRef.current - step)
         } else if (e.key === 'ArrowRight') {
           e.preventDefault()
-          setPos((v) => Math.min(96, v + step))
+          setAndCommit(posRef.current + step)
         } else if (e.key === '0' || e.key === 'Home') {
           e.preventDefault()
-          setPos(50)
+          setAndCommit(50)
         }
       }}
     >
@@ -84,7 +116,11 @@ export function SplitCompareStage({
         />
       </div>
 
-      <div className="split-layer split-layer-local" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
+      <div
+        ref={localLayerRef}
+        className="split-layer split-layer-local"
+        style={{ clipPath: `inset(0 ${100 - committedPos}% 0 0)` }}
+      >
         <RuntimeMedia
           source={localSource}
           badge={false}
@@ -93,7 +129,7 @@ export function SplitCompareStage({
         />
       </div>
 
-      <div className="split-divider" style={{ left: `${pos}%` }} aria-hidden>
+      <div ref={dividerRef} className="split-divider" style={{ left: `${committedPos}%` }} aria-hidden>
         <span className="split-handle">
           <Icon name="compare" size={14} />
         </span>
@@ -101,9 +137,9 @@ export function SplitCompareStage({
 
       <span className="split-tag split-tag-left">本地素材</span>
       <span className="split-tag split-tag-right">Muse 运行时</span>
-      <span className="split-ratio" aria-hidden>
-        {pct}% // {100 - pct}% · 双击居中
+      <span ref={ratioRef} className="split-ratio" aria-hidden>
+        {committedPos}% // {100 - committedPos}% · 双击居中
       </span>
     </div>
   )
-}
+})

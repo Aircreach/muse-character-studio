@@ -1,18 +1,131 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+// client/src/features/shell/Shell.tsx — Decoupled Editorial App Shell with isolated leaf hosts.
+// Toast ticks, notice popovers, command palette, and prefs drawer never re-render the main stage.
+
+import { memo, useCallback, useEffect, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { CharacterProfile, View } from '../../../../shared'
-import { useNotices } from '../../core/store/notices.store'
+import { useNoticeList, useToast } from '../../core/store/notices.store'
+import {
+  getViewKey,
+  studioUiActions,
+  useStudioTransitionSeq,
+  useStudioUiSelector,
+} from '../../core/store/studio-ui.store'
 import { THEME_OPTIONS_TOPBAR, useTheme, type BrandTheme } from '../../core/store/theme.store'
 import { useUiPrefs } from '../../core/store/ui-prefs.store'
 import { BrandCardHeaderIcon, Icon } from '../../ui'
 import { CommandPalette } from './CommandPalette'
 import { NoticePopover, type ConnectionState } from './NoticePopover'
+import { StudioContextMenu } from './StudioContextMenu'
+import { StudioCursor } from './StudioCursor'
 import { UiPrefsDrawer } from './UiPrefsDrawer'
 
-const NAV_ITEMS: ReadonlyArray<{ kind: 'home' | 'library' | 'system'; label: string; mobileIcon: 'expand' | 'library' | 'settings' }> = [
+const NAV_ITEMS: ReadonlyArray<{
+  kind: 'home' | 'library' | 'system'
+  label: string
+  mobileIcon: 'expand' | 'library' | 'settings'
+}> = [
   { kind: 'home', label: '展厅', mobileIcon: 'expand' },
   { kind: 'library', label: '档案', mobileIcon: 'library' },
   { kind: 'system', label: '系统', mobileIcon: 'settings' },
 ]
+
+const ToastHost = memo(function ToastHost() {
+  const toast = useToast()
+  if (!toast) return null
+  return (
+    <div key={toast.id} role="status" className="notice-float">
+      <span className="exhibit-kicker-dot" style={{ width: 6, height: 6 }} aria-hidden />
+      <span>{toast.text}</span>
+      <span className="toast-bar" aria-hidden />
+    </div>
+  )
+})
+
+const NoticePopoverHost = memo(function NoticePopoverHost({ connection }: { connection: ConnectionState }) {
+  const open = useStudioUiSelector((s) => s.noticesOpen)
+  const notices = useNoticeList()
+  return (
+    <NoticePopover
+      open={open}
+      onToggle={studioUiActions.toggleNotices}
+      onClose={() => studioUiActions.setNoticesOpen(false)}
+      notices={notices}
+      connection={connection}
+    />
+  )
+})
+
+const PrefsTriggerButton = memo(function PrefsTriggerButton() {
+  const prefsOpen = useStudioUiSelector((s) => s.prefsOpen)
+  return (
+    <button
+      type="button"
+      className="hud-action-text hud-action-pill"
+      aria-label="界面外观设置"
+      aria-expanded={prefsOpen}
+      title="界面外观设置（主题 / 尺寸 / 圆角 / 阴影 / 字体）"
+      onClick={studioUiActions.togglePrefs}
+    >
+      <Icon name="sliders" size={14} />
+      <span className="hud-tool-label">外观</span>
+    </button>
+  )
+})
+
+const UiPrefsHost = memo(function UiPrefsHost() {
+  const open = useStudioUiSelector((s) => s.prefsOpen)
+  const onClose = useCallback(() => studioUiActions.setPrefsOpen(false), [])
+  return <UiPrefsDrawer open={open} onClose={onClose} />
+})
+
+const CommandPaletteHost = memo(function CommandPaletteHost({
+  profiles,
+  activeProfileId,
+}: {
+  profiles: CharacterProfile[]
+  activeProfileId: string | null
+}) {
+  const open = useStudioUiSelector((s) => s.commandOpen)
+  const { theme, setTheme } = useTheme()
+
+  const onClose = useCallback(() => studioUiActions.setCommandOpen(false), [])
+  const onOpenPrefs = useCallback(() => studioUiActions.setPrefsOpen(true), [])
+  const onTheme = useCallback(
+    (next: BrandTheme) => {
+      setTheme(next, { x: window.innerWidth / 2, y: window.innerHeight * 0.2 })
+      studioUiActions.setCommandOpen(false)
+    },
+    [setTheme],
+  )
+
+  if (!open) return null
+  return (
+    <CommandPalette
+      profiles={profiles}
+      activeProfileId={activeProfileId}
+      currentTheme={theme}
+      onClose={onClose}
+      onRun={studioUiActions.navigate}
+      onOpenPrefs={onOpenPrefs}
+      onTheme={onTheme}
+    />
+  )
+})
+
+const StudioCursorHost = memo(function StudioCursorHost() {
+  const { prefs } = useUiPrefs()
+  return <StudioCursor active={prefs.ambientFx} />
+})
+
+const ViewTransitionVeil = memo(function ViewTransitionVeil() {
+  const transitionSeq = useStudioTransitionSeq()
+  if (transitionSeq <= 0) return null
+  return (
+    <div key={`veil-${transitionSeq}`} className="view-transition-veil" aria-hidden>
+      <span className="view-transition-beam" />
+    </div>
+  )
+})
 
 export function Shell({
   view,
@@ -20,9 +133,10 @@ export function Shell({
   activeProfileId,
   connection,
   busy,
-  prefsOpen,
-  setPrefsOpen,
   onNavigate,
+  onOpenCreate,
+  onToggleFavorite,
+  onPrefetchView,
   children,
 }: {
   view: View
@@ -30,47 +144,40 @@ export function Shell({
   activeProfileId: string | null
   connection: ConnectionState
   busy?: boolean
-  prefsOpen: boolean
-  setPrefsOpen: (open: boolean) => void
   onNavigate: (view: View) => void
+  onOpenCreate?: () => void
+  onToggleFavorite?: (id: string) => void
+  onPrefetchView?: (kind: 'home' | 'library' | 'system') => void
   children: ReactNode
 }) {
   const { theme, descriptor, setTheme } = useTheme()
-  const { prefs } = useUiPrefs()
-  const { toast, notices } = useNotices()
-  const [noticesOpen, setNoticesOpen] = useState(false)
-  const [commandOpen, setCommandOpen] = useState(false)
+  const transitionSeq = useStudioTransitionSeq()
+  const viewKey = getViewKey(view)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setNoticesOpen(false)
-        setPrefsOpen(false)
-        setCommandOpen((open) => !open)
+        studioUiActions.toggleCommand()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setPrefsOpen])
-
-  const go = (next: View) => {
-    onNavigate(next)
-    setCommandOpen(false)
-    setNoticesOpen(false)
-  }
+  }, [])
 
   const handleThemeClick = (next: BrandTheme, event: ReactMouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     setTheme(next, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
   }
 
+  const openCommand = useCallback(() => studioUiActions.setCommandOpen(true), [])
+  const openPrefs = useCallback(() => studioUiActions.setPrefsOpen(true), [])
+
   const isNavActive = (kind: 'home' | 'library' | 'system') =>
     kind === 'library' ? view.kind === 'library' || view.kind === 'workspace' : view.kind === kind
 
   return (
     <div className="muse-shell" data-view={view.kind}>
-      {prefs.ambientFx ? <div className="muse-grain" aria-hidden /> : null}
       {busy || connection === 'loading' ? (
         <div className="hud-progress" aria-hidden>
           <div className="hud-progress-bar" />
@@ -86,10 +193,10 @@ export function Shell({
           type="button"
           className="hud-brand"
           aria-label="Muse 展厅主页"
-          onClick={() => go({ kind: 'home' })}
+          onClick={() => onNavigate({ kind: 'home' })}
         >
           <BrandCardHeaderIcon theme={theme} />
-          <span>MUSE</span>
+          <span className="type-engraved-brand">MUSE</span>
           <span className="hud-brand-tag">{descriptor.brandSubtitle}</span>
         </button>
 
@@ -100,7 +207,8 @@ export function Shell({
               type="button"
               className="hud-link"
               aria-current={isNavActive(item.kind) ? 'page' : undefined}
-              onClick={() => go({ kind: item.kind })}
+              onPointerEnter={() => onPrefetchView?.(item.kind)}
+              onClick={() => onNavigate({ kind: item.kind })}
             >
               <span className="hud-slash" aria-hidden>
                 //
@@ -128,45 +236,28 @@ export function Shell({
             ))}
           </div>
 
-          <button
-            type="button"
-            className="hud-action-text hud-action-pill"
-            aria-label="界面外观设置"
-            aria-expanded={prefsOpen}
-            title="界面外观设置（主题 / 尺寸 / 圆角 / 阴影 / 字体）"
-            onClick={() => {
-              setNoticesOpen(false)
-              setCommandOpen(false)
-              setPrefsOpen(!prefsOpen)
-            }}
-          >
-            <Icon name="sliders" size={14} />
-            <span className="hud-tool-label">外观</span>
-          </button>
+          <PrefsTriggerButton />
 
           <button
             type="button"
             className="hud-action-text"
             aria-label="快速搜索 (Ctrl K)"
             title="快速搜索 (Ctrl K)"
-            onClick={() => setCommandOpen(true)}
+            onClick={openCommand}
           >
             <Icon name="search" size={14} />
             <span className="hud-tool-label">⌘K</span>
           </button>
 
-          <NoticePopover
-            open={noticesOpen}
-            onToggle={() => setNoticesOpen((o) => !o)}
-            onClose={() => setNoticesOpen(false)}
-            notices={notices}
-            connection={connection}
-          />
+          <NoticePopoverHost connection={connection} />
         </div>
       </header>
 
       <main id="main" className="muse-main">
-        {children}
+        <div key={viewKey} className="view-stage-transition" data-transitioned={transitionSeq > 0 ? 'true' : 'false'}>
+          {children}
+        </div>
+        <ViewTransitionVeil />
       </main>
 
       <nav className="mobile-tabbar" aria-label="主导航">
@@ -176,7 +267,7 @@ export function Shell({
             type="button"
             className="mobile-tab"
             aria-current={isNavActive(item.kind) ? 'page' : undefined}
-            onClick={() => go({ kind: item.kind })}
+            onClick={() => onNavigate({ kind: item.kind })}
           >
             <Icon name={item.mobileIcon} size={16} />
             <span>{item.label}</span>
@@ -184,33 +275,19 @@ export function Shell({
         ))}
       </nav>
 
-      {toast ? (
-        <div key={toast} role="status" className="notice-float">
-          <span className="exhibit-kicker-dot" style={{ width: 6, height: 6 }} aria-hidden />
-          <span>{toast}</span>
-          <span className="toast-bar" aria-hidden />
-        </div>
-      ) : null}
-
-      <UiPrefsDrawer open={prefsOpen} onClose={() => setPrefsOpen(false)} />
-
-      {commandOpen ? (
-        <CommandPalette
-          profiles={profiles}
-          activeProfileId={activeProfileId}
-          currentTheme={theme}
-          onClose={() => setCommandOpen(false)}
-          onRun={go}
-          onOpenPrefs={() => {
-            setCommandOpen(false)
-            setPrefsOpen(true)
-          }}
-          onTheme={(next) => {
-            setTheme(next, { x: window.innerWidth / 2, y: window.innerHeight * 0.2 })
-            setCommandOpen(false)
-          }}
-        />
-      ) : null}
+      <ToastHost />
+      <UiPrefsHost />
+      <StudioCursorHost />
+      <StudioContextMenu
+        view={view}
+        profiles={profiles}
+        onNavigate={onNavigate}
+        onOpenCommand={openCommand}
+        onOpenPrefs={openPrefs}
+        onOpenCreate={onOpenCreate}
+        onToggleFavorite={onToggleFavorite}
+      />
+      <CommandPaletteHost profiles={profiles} activeProfileId={activeProfileId} />
     </div>
   )
 }

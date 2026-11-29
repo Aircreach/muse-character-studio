@@ -12,18 +12,22 @@
     .film-tile:hover { border-color: var(--line-strong); transform: translateY(-2px); }
     .pref-tile:hover { border-color: var(--line-strong); color: var(--ink); }
 
-    /* Gentle Gallery Focus + Sculpted Lift (zero jarring artwork zoom!) */
-    .wall-grid:has(.gallery-plate:hover) .gallery-plate:not(:hover) { opacity: 0.76; }
+    /* Gentle Sculpted 3D Lift (Zero Grid-Wide :has(:hover) Style Invalidation) */
     .gallery-plate:hover {
-      transform: translateY(var(--card-lift, -2px));
       border-color: var(--flame-border);
       box-shadow: var(--shadow-card-hover);
     }
+    .gallery-plate:not([data-tilting="true"]):hover {
+      transform: translate3d(0, var(--card-lift, -4px), 0);
+    }
+    .gallery-plate[data-spin="entering"]:hover,
+    .gallery-plate[data-spin="leaving"]:hover {
+      transform: translate3d(0, var(--card-lift, -4px), 0);
+    }
     .gallery-plate:hover .plate-canvas { --reg-color: var(--flame); }
 
-    .gallery-grid:has(.gallery-card:hover) .gallery-card:not(:hover) { opacity: 0.78; }
     .gallery-card:hover {
-      transform: translateY(var(--card-lift, -2px));
+      transform: translate3d(0, var(--card-lift, -2px), 0);
       border-color: var(--line-strong);
       box-shadow: var(--shadow-card-hover);
     }
@@ -50,7 +54,7 @@
       position: sticky;
       top: 0;
     }
-    .archive-canvas, .archive-scroll, .monograph-shell, .monograph-spine, .monograph-canvas, .system-wrap {
+    .archive-canvas, .archive-scroll, .monograph-shell, .monograph-spine, .monograph-canvas, .system-canvas, .system-scroll, .system-wrap {
       height: auto;
       overflow: visible;
     }
@@ -62,7 +66,7 @@
       padding: 68px 24px 32px;
       gap: 20px;
     }
-    .exhibit-figure { width: 100%; height: 52vh; max-height: 440px; }
+    .exhibit-figure-parallax { width: 100%; height: 52vh; max-height: 440px; }
     .exhibit-headline, .exhibit-rail, .exhibit-bottom { position: static; transform: none; width: 100%; max-width: none; }
     .exhibit-rail { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; gap: 6px; padding-bottom: 2px; }
     .exhibit-rail::-webkit-scrollbar { display: none; }
@@ -87,9 +91,7 @@
       height: 52px;
       padding: 0 14px;
       gap: 10px;
-      background: var(--bg-glass);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      background: color-mix(in srgb, var(--bg) 96%, var(--surface-card));
       border-bottom: 1px solid var(--line);
       pointer-events: auto;
     }
@@ -98,7 +100,7 @@
     .hud-tools { gap: 6px; }
     .hud-action-text { width: 34px; height: 34px; padding: 0; justify-content: center; }
 
-    /* Frosted Mobile Bottom Navigation Dock */
+    /* Mobile Bottom Navigation Dock (Zero Heavy GPU Blur) */
     .mobile-tabbar {
       position: fixed;
       left: 0;
@@ -109,9 +111,7 @@
       grid-template-columns: repeat(3, 1fr);
       height: calc(58px + env(safe-area-inset-bottom, 0px));
       padding: 4px 10px env(safe-area-inset-bottom, 0px);
-      background: var(--bg-glass);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background: color-mix(in srgb, var(--bg) 96%, var(--surface-card));
       border-top: 1px solid var(--line);
       box-shadow: 0 -8px 24px -14px rgba(0, 0, 0, 0.35);
     }
@@ -155,13 +155,14 @@
     .plinth-hit { grid-template-columns: 74px minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
     .plinth-alcove { width: 74px; height: 82px; }
     .plinth-wing { grid-column: 1 / -1; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); }
-    .plinth-mini-card, .spotlight-meter { display: none; }
+    .plinth-mini-stage, .plinth-mini-card, .spotlight-meter { display: none; }
     .plinth-wing-meta { width: 100%; flex-direction: row; align-items: center; justify-content: flex-end; }
     .vault-hint-chip, .density-switch { display: none; }
-    .add-plate-card { min-height: 220px; }
-    .add-card-sculpture { min-height: 126px; }
-    .add-card-ghost { width: 82px; height: 112px; }
-    .add-card-hero { width: 86px; height: 118px; }
+    .add-plate-card { --slab-w: 84px; --slab-h: 116px; min-height: 236px; }
+    .add-chamber-stage { min-height: 152px; }
+    .add-card-plus-medallion-wrap { width: 25px; height: 25px; right: -9px; bottom: -9px; }
+    .brs-chain, .brs-monolith { display: none; }
+    .headline-rail { display: none; }
 
     .wall-grid,
     html[data-card-scale="compact"] .wall-grid,
@@ -172,8 +173,9 @@
     .gallery-grid, .form-grid, .custom-row, .system-hero {
       grid-template-columns: minmax(0, 1fr);
     }
-    .index-row { grid-template-columns: 36px 1fr auto; }
-    .index-row > :nth-child(4), .index-row > :nth-child(5), .index-row > :nth-child(6) { display: none; }
+    .index-list-head { display: none; }
+    .index-row-main { grid-template-columns: 36px 1fr auto; }
+    .index-row-main > :nth-child(4), .index-row-main > :nth-child(5), .index-row-main > :nth-child(6) { display: none; }
     .active-profile-title { font-size: 21px; }
     .exhibit-title { font-size: 38px; }
     .loupe-carousel { padding: 0 18px; }
@@ -200,36 +202,87 @@
     .video-timecode { display: none; }
   }
 
-  /* ========== KEYFRAMES & REDUCED MOTION ========== */
+  /* ========== KEYFRAMES & REDUCED MOTION (100% GPU-Composited, Zero Animated Blur) ========== */
   @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes view-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes mask-reveal-up { from { opacity: 0; transform: translateY(105%); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes figure-enter { from { opacity: 0; transform: scale(0.985) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  @keyframes view-enter { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  @keyframes view-aperture-enter {
+    0% {
+      opacity: 0.48;
+      transform: translate3d(0, 6px, 0) scale(0.996);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+  @keyframes view-veil-fade {
+    0% { opacity: 0.62; }
+    100% { opacity: 0; }
+  }
+  @keyframes view-beam-sweep {
+    0% { opacity: 0; transform: translate3d(0, 0vh, 0) scaleX(0.65); }
+    18% { opacity: 0.9; transform: translate3d(0, 14vh, 0) scaleX(1); }
+    75% { opacity: 0.45; transform: translate3d(0, 72vh, 0) scaleX(0.92); }
+    100% { opacity: 0; transform: translate3d(0, 100vh, 0) scaleX(0.5); }
+  }
+  @keyframes figure-optical-reveal {
+    0% {
+      opacity: 0.14;
+      transform: scale(1.022) translate3d(0, 5px, 0);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) translate3d(0, 0, 0);
+    }
+  }
+  @keyframes shutter-iris-pulse {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45); }
+    24% { opacity: 0.68; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(2.15); }
+  }
+  @keyframes state-tag-slide {
+    0% { opacity: 0; transform: translate3d(0, 7px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes brs-monolith-drift-a {
+    0%, 100% { transform: translate3d(0, 0, 0) rotateX(-24deg) rotateY(34deg); }
+    50% { transform: translate3d(0, -18px, 0) rotateX(-19deg) rotateY(44deg); }
+  }
+  @keyframes brs-monolith-drift-b {
+    0%, 100% { transform: translate3d(0, 0, 0) rotateX(-20deg) rotateY(-38deg); }
+    50% { transform: translate3d(0, -14px, 0) rotateX(-26deg) rotateY(-28deg); }
+  }
+  @keyframes brs-reticle-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes mask-reveal-up { from { opacity: 0; transform: translate3d(0, 88%, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  @keyframes figure-enter { from { opacity: 0; transform: scale(0.988) translate3d(0, 8px, 0); } to { opacity: 1; transform: scale(1) translate3d(0, 0, 0); } }
   @keyframes floor-rise { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes horizon-drift { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 64px, 0 64px, 0 128px; } }
-  @keyframes halo-breathe { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.56; } }
+  @keyframes horizon-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 128px, 0); } }
+  @keyframes halo-breathe { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.6; } }
   @keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.84); } }
-  @keyframes plate-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes aperture-settle { from { opacity: 0.38; filter: blur(8px); } to { opacity: 1; filter: blur(0px); } }
+  @keyframes plate-enter { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  @keyframes aperture-settle { from { opacity: 0.32; transform: scale(1.012); } to { opacity: 1; transform: scale(1); } }
   @keyframes card-diagonal-enter {
     0% {
       transform: translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) rotateZ(0deg) scale(1);
     }
     15% {
-      transform: translate3d(0, -4px, 34px) rotateY(85deg) rotateX(13deg) rotateZ(-7deg) scale(0.94);
+      transform: translate3d(0, 2px, 24px) rotateY(85deg) rotateX(9deg) rotateZ(-4.5deg) scale(0.93);
     }
     32% {
-      transform: translate3d(0, -7px, 52px) rotateY(350deg) rotateX(11deg) rotateZ(-5.5deg) scale(0.97);
+      transform: translate3d(0, 2px, 34px) rotateY(350deg) rotateX(8deg) rotateZ(-3.5deg) scale(0.95);
     }
     48% {
-      transform: translate3d(0, -5px, 64px) rotateY(522deg) rotateX(6deg) rotateZ(-3deg) scale(1.03);
+      transform: translate3d(0, 1px, 38px) rotateY(522deg) rotateX(5deg) rotateZ(-2deg) scale(0.985);
     }
     62% {
-      transform: translate3d(0, -4px, 60px) rotateY(562deg) rotateX(4deg) rotateZ(-2deg) scale(1.02);
+      transform: translate3d(0, 1px, 36px) rotateY(562deg) rotateX(3deg) rotateZ(-1.5deg) scale(0.985);
     }
     78% {
-      transform: translate3d(0, -2px, 30px) rotateY(662deg) rotateX(-5deg) rotateZ(2.5deg) scale(1.01);
+      transform: translate3d(0, 0px, 18px) rotateY(662deg) rotateX(-3deg) rotateZ(1.5deg) scale(0.995);
     }
     100% {
       transform: translate3d(0, 0, 0) rotateY(720deg) rotateX(0deg) rotateZ(0deg) scale(1);
@@ -248,20 +301,6 @@
     100% {
       transform: translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) rotateZ(0deg) scale(1);
     }
-  }
-  @keyframes card-spin-blur-enter {
-    0% { filter: blur(0px); }
-    24% { filter: blur(7px); }
-    52% { filter: blur(0.4px); }
-    74% { filter: blur(6.5px); }
-    100% { filter: blur(0px); }
-  }
-  @keyframes card-spin-blur-leave {
-    0% { filter: blur(0px); }
-    26% { filter: blur(5.5px); }
-    49% { filter: blur(0.6px); }
-    76% { filter: blur(5px); }
-    100% { filter: blur(0px); }
   }
   @keyframes flip-glint-sweep {
     0% { opacity: 0; transform: translateX(-115%); }
@@ -297,42 +336,89 @@
     48%, 72% { transform: rotateX(-8deg) rotateZ(-3deg) rotateY(180deg); }
     100% { transform: rotateX(10deg) rotateZ(-6deg) rotateY(360deg); }
   }
-  @keyframes add-card-float {
-    0%, 100% { transform: rotate(7deg) translate3d(9px, -4px, 0) rotateY(0deg); }
-    50% { transform: rotate(5.2deg) translate3d(10px, -11px, 12px) rotateY(12deg); }
+  /* Bold, Wide-Amplitude Autonomous 3D Levitation & Gimbal Showcase for AddProfileCard */
+  @keyframes add-sculpture-orbit {
+    0%, 100% {
+      transform: translate3d(-4px, 6px, 0px) rotateX(15deg) rotateY(-30deg) rotateZ(-4deg);
+    }
+    25% {
+      transform: translate3d(4px, -16px, 24px) rotateX(8deg) rotateY(8deg) rotateZ(2deg);
+    }
+    50% {
+      transform: translate3d(5px, -22px, 34px) rotateX(-5deg) rotateY(28deg) rotateZ(4.5deg);
+    }
+    75% {
+      transform: translate3d(-3px, -8px, 16px) rotateX(12deg) rotateY(-8deg) rotateZ(-1.5deg);
+    }
   }
-  @keyframes add-ghost-float {
-    0%, 100% { transform: rotate(-11deg) translate3d(-16px, 8px, 0); }
-    50% { transform: rotate(-13.5deg) translate3d(-19px, 11px, 0); }
+  @keyframes add-ghost-breathe {
+    0%, 100% {
+      transform: translate3d(-15px, 7px, -30px) rotateY(-12deg) rotateZ(-9deg);
+    }
+    50% {
+      transform: translate3d(-34px, 12px, -48px) rotateX(7deg) rotateY(-24deg) rotateZ(-17deg);
+    }
+  }
+  @keyframes add-mid-breathe {
+    0%, 100% {
+      transform: translate3d(8px, 4px, -15px) rotateY(7deg) rotateZ(5deg);
+    }
+    50% {
+      transform: translate3d(24px, 9px, -25px) rotateX(5deg) rotateY(16deg) rotateZ(12deg);
+    }
+  }
+  @keyframes add-orbit-precess {
+    0%, 100% {
+      transform: rotateX(73deg) rotateY(-22deg) translateZ(12px) scale(0.97);
+    }
+    50% {
+      transform: rotateX(65deg) rotateY(18deg) translateZ(24px) scale(1.07);
+    }
+  }
+  @keyframes add-medallion-float {
+    0%, 100% { transform: translateZ(20px); }
+    50% { transform: translateZ(34px); }
+  }
+  @keyframes add-shadow-sync {
+    0%, 100% { transform: scale(1.06); opacity: 0.94; }
+    50% { transform: scale(0.62); opacity: 0.34; }
+  }
+  @keyframes add-plinth-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes add-spark-orbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
   }
   @keyframes add-foil-loop {
-    0%, 62% { opacity: 0; transform: translateX(-125%); }
-    74% { opacity: 0.85; }
-    100% { opacity: 0; transform: translateX(125%); }
+    0%, 58% { opacity: 0; transform: translateX(-130%) skewX(-16deg); }
+    72% { opacity: 0.92; }
+    100% { opacity: 0; transform: translateX(135%) skewX(-16deg); }
   }
   @keyframes add-plus-breathe {
-    0%, 100% { transform: scale(1); box-shadow: 0 4px 14px var(--flame-glow); }
-    50% { transform: scale(1.08); box-shadow: 0 6px 20px var(--flame-glow); }
+    0%, 100% { transform: scale(1); opacity: 0.72; }
+    50% { transform: scale(1.22); opacity: 0.2; }
   }
   @keyframes chapter-enter {
-    from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.994); filter: blur(3px); }
-    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.995); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes mode-loupe-in {
-    from { opacity: 0; transform: scale(0.985); filter: blur(4px); }
-    to { opacity: 1; transform: scale(1); filter: blur(0px); }
+    from { opacity: 0; transform: scale(0.988); }
+    to { opacity: 1; transform: scale(1); }
   }
   @keyframes mode-contact-in {
-    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(1.01); }
+    from { opacity: 0; transform: translate3d(0, 8px, 0) scale(1.008); }
     to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes loupe-slide-next {
-    from { opacity: 0.25; transform: translate3d(26px, 0, 0) scale(0.985); filter: blur(5px); }
-    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+    from { opacity: 0.22; transform: translate3d(22px, 0, 0) scale(0.988); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes loupe-slide-prev {
-    from { opacity: 0.25; transform: translate3d(-26px, 0, 0) scale(0.985); filter: blur(5px); }
-    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+    from { opacity: 0.22; transform: translate3d(-22px, 0, 0) scale(0.988); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes video-flash-pop {
     0% { opacity: 0; transform: translate(-50%, -50%) scale(0.76); }
@@ -352,7 +438,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .perspective-floor, .stage-star-orbit, .stage-flame-halo, .stage-ghost-type, .exhibit-figure, .gallery-plate, .gallery-card, .btn, .reveal-item, .exhibit-kicker-dot, .hud-progress-bar, .hud-card-emblem-spinner, .add-card-hero, .add-card-ghost, .add-card-foil, .add-card-plus-badge, .plate-flip-card, .plate-face-inner, .plate-flip-glint, .plate-live-caption, .plate-media-wrap, .plate-info-plaque, .fx-slash, .fx-ring, .brand-loader-card, .brand-loader-orbit, .brand-loader-shadow, .chapter-stage, .gallery-mode-stage, .loupe-stage-inner, .film-nav-btn {
+    .perspective-floor, .stage-star-orbit, .stage-flame-halo, .stage-ghost-type, .exhibit-figure, .exhibit-figure-inner, .stage-shutter-iris, .exhibit-editorial-tag, .brs-monolith, .brs-reticle, .view-stage-transition, .view-transition-veil, .view-transition-beam, .gallery-plate, .gallery-card, .btn, .reveal-item, .exhibit-kicker-dot, .hud-progress-bar, .hud-card-emblem-spinner, .add-sculpture-breathe, .add-sculpture-rig, .add-pedestal-ring-outer, .add-contact-shadow, .add-orbit-ring, .add-orbit-spark, .add-layer-ghost-wrap, .add-layer-ghost, .add-layer-mid-wrap, .add-layer-mid, .add-card-slab, .add-card-foil, .add-card-plus-medallion-wrap, .add-card-plus-medallion, .add-medallion-ring, .index-preview-box, .plate-flip-card, .plate-face-inner, .plate-flip-glint, .plate-live-caption, .plate-media-wrap, .plate-info-plaque, .fx-slash, .fx-ring, .brand-loader-card, .brand-loader-orbit, .brand-loader-shadow, .chapter-stage, .gallery-mode-stage, .loupe-stage-inner, .film-nav-btn {
       animation: none !important;
       transition: none !important;
       transform: none !important;

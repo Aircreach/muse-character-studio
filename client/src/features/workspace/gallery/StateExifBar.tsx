@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import {
   getEffectiveStateKind,
   type Capabilities,
@@ -7,7 +8,7 @@ import {
 } from '../../../../../shared'
 import { Badge, Button, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
 
-export function StateExifBar({
+export const StateExifBar = memo(function StateExifBar({
   def,
   slot,
   selectedAsset,
@@ -104,8 +105,8 @@ export function StateExifBar({
               上传素材
             </Button>
             {!selectedAsset && def.stateKey === 'base' ? (
-              <Button variant="outline" size="sm" disabled={importingBase} onClick={onImportBase}>
-                <Icon name="image" size={14} />
+              <Button variant="outline" size="sm" loading={importingBase} onClick={onImportBase}>
+                {!importingBase ? <Icon name="image" size={14} /> : null}
                 {importingBase ? '导入中…' : '导入运行时原图'}
               </Button>
             ) : null}
@@ -131,4 +132,4 @@ export function StateExifBar({
       </div>
     </div>
   )
-}
+})

@@ -55,12 +55,45 @@ html[data-theme="daylight"] {
   --grain-opacity: 0.016;
 
   /* Sculpted Elevation Shadows (Daylight) */
-  --shadow-btn: 0 1px 2px rgba(17, 18, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  --shadow-card: 0 1px 2px rgba(17, 18, 20, 0.05), 0 10px 24px -10px rgba(17, 18, 20, 0.11), inset 0 1px 0 var(--rim-top);
-  --shadow-card-hover: 0 4px 10px rgba(17, 18, 20, 0.07), 0 22px 42px -14px rgba(17, 18, 20, 0.19), inset 0 1px 0 var(--rim-top);
-  --shadow-stage: 0 2px 6px rgba(17, 18, 20, 0.05), 0 18px 40px -16px rgba(17, 18, 20, 0.14), inset 0 1px 0 var(--rim-top);
-  --shadow-float: 0 10px 24px -6px rgba(17, 18, 20, 0.12), 0 28px 60px -16px rgba(17, 18, 20, 0.22), inset 0 1px 0 var(--rim-top);
-  --card-lift: -2px;
+  --shadow-btn: 0 1px 2px rgba(17, 18, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  --shadow-card:
+    0 1px 1px rgba(17, 18, 20, 0.045),
+    0 6px 14px -4px rgba(17, 18, 20, 0.09),
+    0 20px 38px -14px rgba(17, 18, 20, 0.14),
+    inset 0 1px 0 var(--rim-top),
+    inset 0 -1px 0 rgba(17, 18, 20, 0.05);
+  --shadow-card-hover:
+    0 2px 4px rgba(17, 18, 20, 0.06),
+    0 14px 28px -8px rgba(17, 18, 20, 0.14),
+    0 34px 64px -18px rgba(17, 18, 20, 0.22),
+    0 0 0 1px rgba(20, 86, 224, 0.14),
+    inset 0 1px 0 #ffffff;
+  --shadow-stage:
+    0 2px 6px rgba(17, 18, 20, 0.06),
+    0 18px 40px -14px rgba(17, 18, 20, 0.15),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(17, 18, 20, 0.05);
+  --shadow-float: 0 10px 24px -6px rgba(17, 18, 20, 0.14), 0 28px 60px -16px rgba(17, 18, 20, 0.24), inset 0 1px 0 var(--rim-top);
+  --card-lift: -4px;
+
+  /* Physical Material & Gallery Lighting Tokens (Daylight — Museum Alabaster & Rag Paper) */
+  --plate-surface: linear-gradient(168deg, #ffffff 0%, #fcfbf8 54%, #f4f1ea 100%);
+  --plate-rim-top: rgba(255, 255, 255, 0.98);
+  --plate-rim-bottom: rgba(17, 18, 20, 0.08);
+  --vitrine-bg: radial-gradient(ellipse 88% 76% at 50% 22%, #ffffff 0%, #fbfaf7 62%, #f1eee7 100%);
+  --vitrine-recess:
+    inset 0 2px 7px rgba(17, 18, 20, 0.075),
+    inset 0 1px 2px rgba(17, 18, 20, 0.05),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.95);
+  --vitrine-beam: radial-gradient(ellipse 74% 56% at 50% -2%, rgba(255, 255, 255, 0.96) 0%, rgba(20, 86, 224, 0.05) 56%, transparent 82%);
+  --vitrine-floor-glow: radial-gradient(ellipse 64% 48% at 50% 66%, rgba(17, 18, 20, 0.12) 0%, rgba(17, 18, 20, 0.035) 52%, transparent 78%);
+  --specular-sheen: rgba(255, 255, 255, 0.55);
+  --slab-edge-1: #bfcbe4;
+  --slab-edge-2: #8a9cc0;
+  --slab-edge-3: #6478a0;
+  --pedestal-ring: rgba(20, 86, 224, 0.34);
+  --recess-well: inset 0 1.5px 4px rgba(17, 18, 20, 0.09), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  --skylight-wash: radial-gradient(ellipse 68% 42% at 50% -6%, rgba(255, 255, 255, 0.95) 0%, rgba(20, 86, 224, 0.045) 48%, transparent 78%);
 }
 
 /* ---------- THEME 2: NOCTURNE (Leica Silver-Gelatin Darkroom) ---------- */
@@ -111,12 +144,45 @@ html[data-theme="nocturne"] {
   --lightbox-bg: rgba(6, 6, 8, 0.97);
   --grain-opacity: 0.03;
 
-  --shadow-btn: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.52), 0 14px 32px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 var(--rim-top);
-  --shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.62), 0 24px 48px -12px rgba(0, 0, 0, 0.92), 0 0 30px -10px var(--flame-glow), inset 0 1px 0 var(--rim-top);
-  --shadow-stage: 0 4px 12px rgba(0, 0, 0, 0.55), 0 24px 52px -16px rgba(0, 0, 0, 0.88), inset 0 1px 0 var(--rim-top);
-  --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.65), 0 32px 72px -16px rgba(0, 0, 0, 0.94), inset 0 1px 0 var(--rim-top);
-  --card-lift: -2px;
+  --shadow-btn: 0 2px 6px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 246, 232, 0.14);
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.72),
+    0 10px 24px -6px rgba(0, 0, 0, 0.72),
+    0 24px 48px -16px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 var(--rim-top),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+  --shadow-card-hover:
+    0 4px 10px rgba(0, 0, 0, 0.76),
+    0 22px 44px -10px rgba(0, 0, 0, 0.9),
+    0 36px 72px -16px rgba(0, 0, 0, 0.96),
+    0 0 38px -10px var(--flame-glow),
+    inset 0 1px 0 rgba(255, 242, 220, 0.22);
+  --shadow-stage:
+    0 4px 12px rgba(0, 0, 0, 0.65),
+    0 26px 56px -16px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 246, 232, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.72), 0 32px 72px -16px rgba(0, 0, 0, 0.96), inset 0 1px 0 var(--rim-top);
+  --card-lift: -4px;
+
+  /* Physical Material & Gallery Lighting Tokens (Nocturne — Leica Basalt & Warm Tungsten Bronze) */
+  --plate-surface: linear-gradient(168deg, #1b1a1f 0%, #131318 46%, #0b0b0f 100%);
+  --plate-rim-top: rgba(255, 238, 210, 0.16);
+  --plate-rim-bottom: rgba(0, 0, 0, 0.65);
+  --vitrine-bg: radial-gradient(ellipse 84% 72% at 50% 24%, #18151a 0%, #0a090d 60%, #030305 100%);
+  --vitrine-recess:
+    inset 0 4px 14px rgba(0, 0, 0, 0.88),
+    inset 0 1px 2px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(255, 236, 206, 0.12);
+  --vitrine-beam: radial-gradient(ellipse 76% 62% at 50% -4%, rgba(232, 194, 138, 0.26) 0%, rgba(212, 167, 106, 0.08) 54%, transparent 80%);
+  --vitrine-floor-glow: radial-gradient(ellipse 74% 52% at 50% 62%, rgba(212, 167, 106, 0.22) 0%, rgba(212, 167, 106, 0.05) 52%, transparent 78%);
+  --specular-sheen: rgba(255, 240, 214, 0.16);
+  --slab-edge-1: #a88656;
+  --slab-edge-2: #6b5332;
+  --slab-edge-3: #362919;
+  --pedestal-ring: rgba(212, 167, 106, 0.48);
+  --recess-well: inset 0 2px 6px rgba(0, 0, 0, 0.72), inset 0 -1px 0 rgba(255, 240, 214, 0.08);
+  --skylight-wash: radial-gradient(ellipse 68% 42% at 50% -8%, rgba(212, 167, 106, 0.14) 0%, rgba(212, 167, 106, 0.03) 50%, transparent 78%);
 }
 
 /* ---------- THEME 3: AIRCREACH ★ [BLACK ROCK] (Signature Brand World) ---------- */
@@ -167,12 +233,45 @@ html[data-theme="blackrock"] {
   --lightbox-bg: rgba(2, 4, 8, 0.97);
   --grain-opacity: 0.028;
 
-  --shadow-btn: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.58), 0 16px 34px -10px rgba(0, 4, 14, 0.88), inset 0 1px 0 var(--rim-top);
-  --shadow-card-hover: 0 8px 18px rgba(0, 0, 0, 0.68), 0 26px 52px -12px rgba(0, 6, 20, 0.95), 0 0 32px -10px var(--flame-glow), inset 0 1px 0 var(--rim-top);
-  --shadow-stage: 0 4px 14px rgba(0, 0, 0, 0.6), 0 26px 54px -16px rgba(0, 6, 18, 0.92), inset 0 1px 0 var(--rim-top);
-  --shadow-float: 0 14px 32px rgba(0, 0, 0, 0.72), 0 34px 76px -16px rgba(0, 8, 24, 0.96), inset 0 1px 0 var(--rim-top);
-  --card-lift: -2px;
+  --shadow-btn: 0 2px 8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(190, 236, 255, 0.18);
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.78),
+    0 12px 26px -6px rgba(0, 4, 14, 0.78),
+    0 26px 54px -16px rgba(0, 4, 16, 0.95),
+    inset 0 1px 0 var(--rim-top),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  --shadow-card-hover:
+    0 4px 12px rgba(0, 0, 0, 0.82),
+    0 24px 48px -10px rgba(0, 6, 22, 0.94),
+    0 38px 76px -16px rgba(0, 6, 20, 0.98),
+    0 0 44px -10px var(--flame-glow),
+    inset 0 1px 0 rgba(180, 238, 255, 0.28);
+  --shadow-stage:
+    0 4px 14px rgba(0, 0, 0, 0.68),
+    0 28px 58px -16px rgba(0, 6, 18, 0.95),
+    inset 0 1px 0 rgba(176, 234, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 14px 32px rgba(0, 0, 0, 0.76), 0 34px 76px -16px rgba(0, 8, 24, 0.98), inset 0 1px 0 var(--rim-top);
+  --card-lift: -4px;
+
+  /* Physical Material & Gallery Lighting Tokens (Black Rock — Anodized Obsidian Titanium & Azure Crystal) */
+  --plate-surface: linear-gradient(166deg, #121c2c 0%, #0b111c 48%, #060a12 100%);
+  --plate-rim-top: rgba(164, 232, 255, 0.22);
+  --plate-rim-bottom: rgba(0, 0, 0, 0.75);
+  --vitrine-bg: radial-gradient(ellipse 84% 72% at 50% 24%, #0b182c 0%, #040912 60%, #010307 100%);
+  --vitrine-recess:
+    inset 0 4px 16px rgba(0, 0, 0, 0.92),
+    inset 0 1px 2px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(128, 224, 255, 0.15);
+  --vitrine-beam: radial-gradient(ellipse 76% 62% at 50% -4%, rgba(0, 200, 255, 0.28) 0%, rgba(0, 184, 255, 0.085) 54%, transparent 80%);
+  --vitrine-floor-glow: radial-gradient(ellipse 74% 52% at 50% 62%, rgba(0, 190, 255, 0.24) 0%, rgba(0, 184, 255, 0.06) 52%, transparent 78%);
+  --specular-sheen: rgba(188, 240, 255, 0.2);
+  --slab-edge-1: #5cc4ea;
+  --slab-edge-2: #1f6b91;
+  --slab-edge-3: #092235;
+  --pedestal-ring: rgba(0, 204, 255, 0.54);
+  --recess-well: inset 0 2px 6px rgba(0, 0, 0, 0.78), inset 0 -1px 0 rgba(164, 232, 255, 0.11);
+  --skylight-wash: radial-gradient(ellipse 68% 42% at 50% -8%, rgba(0, 184, 255, 0.16) 0%, rgba(0, 184, 255, 0.035) 50%, transparent 78%);
 }
 
 /* ---------- DEPTH PRESET OVERRIDES (FLAT / SCULPTED / DEEP) ---------- */
@@ -182,20 +281,40 @@ html[data-depth="flat"] {
   --shadow-card-hover: none;
   --shadow-stage: none;
   --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.24);
+  --vitrine-recess: none;
+  --recess-well: none;
   --card-lift: 0px;
 }
 html[data-depth="deep"][data-theme="daylight"] {
-  --shadow-card: 0 2px 4px rgba(17, 18, 20, 0.07), 0 16px 36px -12px rgba(17, 18, 20, 0.18), inset 0 1px 0 var(--rim-top);
-  --shadow-card-hover: 0 8px 18px rgba(17, 18, 20, 0.1), 0 32px 60px -14px rgba(17, 18, 20, 0.26), inset 0 1px 0 var(--rim-top);
-  --shadow-stage: 0 6px 14px rgba(17, 18, 20, 0.08), 0 28px 56px -16px rgba(17, 18, 20, 0.2), inset 0 1px 0 var(--rim-top);
-  --card-lift: -3px;
+  --shadow-card:
+    0 2px 4px rgba(17, 18, 20, 0.07),
+    0 14px 32px -8px rgba(17, 18, 20, 0.16),
+    0 30px 58px -16px rgba(17, 18, 20, 0.22),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(17, 18, 20, 0.08);
+  --shadow-card-hover:
+    0 6px 14px rgba(17, 18, 20, 0.1),
+    0 24px 48px -10px rgba(17, 18, 20, 0.22),
+    0 44px 82px -18px rgba(17, 18, 20, 0.3),
+    inset 0 1px 0 #ffffff;
+  --shadow-stage: 0 6px 14px rgba(17, 18, 20, 0.08), 0 30px 60px -16px rgba(17, 18, 20, 0.22), inset 0 1px 0 #ffffff;
+  --card-lift: -6px;
 }
 html[data-depth="deep"][data-theme="blackrock"],
 html[data-depth="deep"][data-theme="nocturne"] {
-  --shadow-card: 0 4px 10px rgba(0, 0, 0, 0.7), 0 22px 46px -10px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.03), inset 0 1px 0 var(--rim-top);
-  --shadow-card-hover: 0 12px 24px rgba(0, 0, 0, 0.8), 0 34px 68px -12px rgba(0, 0, 0, 0.98), 0 0 42px -8px var(--flame-glow), inset 0 1px 0 var(--rim-top);
-  --shadow-stage: 0 8px 20px rgba(0, 0, 0, 0.75), 0 34px 68px -14px rgba(0, 0, 0, 0.96), inset 0 1px 0 var(--rim-top);
-  --card-lift: -3px;
+  --shadow-card:
+    0 4px 10px rgba(0, 0, 0, 0.8),
+    0 20px 44px -8px rgba(0, 0, 0, 0.94),
+    0 36px 76px -16px rgba(0, 0, 0, 0.98),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 var(--plate-rim-top);
+  --shadow-card-hover:
+    0 10px 24px rgba(0, 0, 0, 0.86),
+    0 32px 66px -12px rgba(0, 0, 0, 0.98),
+    0 0 52px -8px var(--flame-glow),
+    inset 0 1px 0 var(--plate-rim-top);
+  --shadow-stage: 0 8px 20px rgba(0, 0, 0, 0.78), 0 38px 74px -14px rgba(0, 0, 0, 0.98), inset 0 1px 0 var(--plate-rim-top);
+  --card-lift: -6px;
 }
 
 html[data-ambient-fx="off"] .muse-grain { opacity: 0; }

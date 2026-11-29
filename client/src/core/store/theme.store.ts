@@ -128,24 +128,28 @@ export function applyTheme(theme: BrandTheme): void {
 }
 
 function spawnIrisWavefront(next: BrandTheme, x: number, y: number, endRadius: number) {
+  // Fixed 240x240px GPU texture scaled up via transform (200x less VRAM than a 3400px DOM circle)
+  const BASE_SIZE = 240
+  const maxScale = Math.max(1, (endRadius * 2) / BASE_SIZE)
   const wave = document.createElement('div')
   const palette = THEME_REGISTRY[next].wave
   wave.className = 'theme-iris-wave'
   wave.style.left = `${x}px`
   wave.style.top = `${y}px`
+  wave.style.width = `${BASE_SIZE}px`
+  wave.style.height = `${BASE_SIZE}px`
   wave.style.setProperty('--wave-ring', palette.ring)
   wave.style.setProperty('--wave-glow', palette.glow)
   document.body.appendChild(wave)
 
-  const diameter = endRadius * 2
   const anim = wave.animate(
     [
-      { width: '0px', height: '0px', opacity: 0.95 },
-      { width: `${diameter * 0.62}px`, height: `${diameter * 0.62}px`, opacity: 0.72, offset: 0.62 },
-      { width: `${diameter}px`, height: `${diameter}px`, opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(0.08)', opacity: 0.9 },
+      { transform: `translate(-50%, -50%) scale(${(maxScale * 0.62).toFixed(2)})`, opacity: 0.62, offset: 0.62 },
+      { transform: `translate(-50%, -50%) scale(${maxScale.toFixed(2)})`, opacity: 0 },
     ],
     {
-      duration: 580,
+      duration: 500,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       fill: 'forwards',
     },

@@ -65,8 +65,8 @@ export function ProfileManageDrawer({
                 <Icon name="copy" size={14} />
                 导出 JSON
               </Button>
-              <Button variant="outline" size="sm" disabled={duplicating} onClick={onDuplicate}>
-                <Icon name="layers" size={14} />
+              <Button variant="outline" size="sm" loading={duplicating} onClick={onDuplicate}>
+                {!duplicating ? <Icon name="layers" size={14} /> : null}
                 {duplicating ? '复制中…' : '复制角色卡'}
               </Button>
             </div>

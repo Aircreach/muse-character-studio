@@ -85,7 +85,7 @@ export function UiPrefsDrawer({ open, onClose }: { open: boolean; onClose: () =>
           </button>
         </div>
 
-        <div className="drawer-body" style={{ gap: 20 }}>
+        <div className="drawer-body" style={{ gap: 14 }}>
           <section className="pref-group">
             <div className="pref-head">
               <span className="pref-title">主题风格</span>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
 import {
   LIMITS,
   SETTINGS_GROUPS,
   type CharacterSettings,
+  type CustomField,
   type SettingsField,
   type SettingsPatch,
 } from '../../../../../shared'
@@ -12,9 +13,74 @@ import { ChapterStrip } from './ChapterStrip'
 import { CustomFieldsSection } from './CustomFieldsSection'
 import { SettingsPreviewModal } from './SettingsPreviewModal'
 
+type SettingsGroupItem = (typeof SETTINGS_GROUPS)[number]
+
 const ALL_SECTION_IDS = [...SETTINGS_GROUPS.map((g) => g.id), 'group-custom']
 
-export function SettingsForm({
+const SettingsSection = memo(
+  function SettingsSection({
+    group,
+    values,
+    onChangeField,
+  }: {
+    group: SettingsGroupItem
+    values: Record<string, string>
+    onChangeField: (key: SettingsField, value: string) => void
+  }) {
+    return (
+      <section id={group.id} className="manuscript-section">
+        <div className="manuscript-chapter-head">
+          <span className="manuscript-chapter-num type-sculpted-num">CHAPTER {group.num}</span>
+          <h2 className="panel-title" style={{ marginTop: 4 }}>
+            <span className="type-sculpted-title" data-text={group.title}>
+              {group.title}
+            </span>
+          </h2>
+          <p className="panel-note">{group.note}</p>
+        </div>
+        <div className="form-grid">
+          {group.fields.map((f) => {
+            const val = values[f.key] ?? ''
+            return (
+              <Field
+                key={f.key}
+                label={f.label}
+                wide={f.textarea}
+                counter={val.length > 0 ? `${val.length} / ${LIMITS.SETTING_FIELD_MAX}` : undefined}
+              >
+                {f.textarea ? (
+                  <TextArea
+                    rows={3}
+                    maxLength={LIMITS.SETTING_FIELD_MAX}
+                    placeholder={`填写「${f.label}」的设定描述…`}
+                    value={val}
+                    onChange={(e) => onChangeField(f.key, e.target.value)}
+                  />
+                ) : (
+                  <TextInput
+                    maxLength={LIMITS.SETTING_FIELD_MAX}
+                    placeholder={`输入${f.label}`}
+                    value={val}
+                    onChange={(e) => onChangeField(f.key, e.target.value)}
+                  />
+                )}
+              </Field>
+            )
+          })}
+        </div>
+      </section>
+    )
+  },
+  (prev, next) => {
+    if (prev.group !== next.group || prev.onChangeField !== next.onChangeField) return false
+    for (const f of prev.group.fields) {
+      if (prev.values[f.key] !== next.values[f.key]) return false
+    }
+    return true
+  },
+)
+
+export const SettingsForm = memo(function SettingsForm({
   profileId,
   initial,
   settingsText,
@@ -38,9 +104,49 @@ export function SettingsForm({
     [initial, draft.value],
   )
 
-  const dirtyCount = Object.keys(draft.value).length
+  const dirtyCount = useMemo(() => {
+    let count = 0
+    for (const [key, val] of Object.entries(draft.value)) {
+      if (key === 'customFields') {
+        const cur: CustomField[] = Array.isArray(val) ? val : []
+        const init = initial.customFields ?? []
+        if (cur.length !== init.length || cur.some((c, i) => c.key !== init[i]?.key || c.value !== init[i]?.value)) {
+          count += 1
+        }
+      } else {
+        const initVal = initial[key as SettingsField] ?? ''
+        if ((val ?? '') !== initVal) {
+          count += 1
+        }
+      }
+    }
+    return count
+  }, [draft.value, initial])
+
   const hasDraft = dirtyCount > 0
-  const setField = (key: SettingsField, value: string) => draft.setValue({ ...draft.value, [key]: value })
+
+  const setField = useCallback(
+    (key: SettingsField, value: string) => {
+      const initVal = initial[key] ?? ''
+      draft.setValue((prev) => {
+        if (value === initVal) {
+          if (!(key in prev)) return prev
+          const next = { ...prev }
+          delete next[key]
+          return next
+        }
+        return { ...prev, [key]: value }
+      })
+    },
+    [draft, initial],
+  )
+
+  const setCustomFields = useCallback(
+    (nextFields: CharacterSettings['customFields']) => {
+      draft.setValue((prev) => ({ ...prev, customFields: nextFields }))
+    },
+    [draft],
+  )
 
   const handleSave = useCallback(() => {
     if (saving) return
@@ -92,54 +198,20 @@ export function SettingsForm({
       <ChapterStrip merged={merged} activeSection={activeSection} onSelectSection={setActiveSection} />
 
       {SETTINGS_GROUPS.map((g) => (
-        <section key={g.id} id={g.id} className="manuscript-section">
-          <div>
-            <span className="mono">CHAPTER {g.num}</span>
-            <h2 className="panel-title" style={{ marginTop: 4 }}>
-              {g.title}
-            </h2>
-            <p className="panel-note">{g.note}</p>
-          </div>
-          <div className="form-grid">
-            {g.fields.map((f) => {
-              const val = merged[f.key] ?? ''
-              return (
-                <Field
-                  key={f.key}
-                  label={f.label}
-                  wide={f.textarea}
-                  counter={val.length > 0 ? `${val.length} / ${LIMITS.SETTING_FIELD_MAX}` : undefined}
-                >
-                  {f.textarea ? (
-                    <TextArea
-                      rows={3}
-                      maxLength={LIMITS.SETTING_FIELD_MAX}
-                      value={val}
-                      onChange={(e) => setField(f.key, e.target.value)}
-                    />
-                  ) : (
-                    <TextInput
-                      maxLength={LIMITS.SETTING_FIELD_MAX}
-                      value={val}
-                      onChange={(e) => setField(f.key, e.target.value)}
-                    />
-                  )}
-                </Field>
-              )
-            })}
-          </div>
-        </section>
+        <SettingsSection
+          key={g.id}
+          group={g}
+          values={merged as unknown as Record<string, string>}
+          onChangeField={setField}
+        />
       ))}
 
-      <CustomFieldsSection
-        customFields={merged.customFields}
-        onChange={(next) => draft.setValue({ ...draft.value, customFields: next })}
-      />
+      <CustomFieldsSection customFields={merged.customFields} onChange={setCustomFields} />
 
       <div className="save-bar" data-dirty={hasDraft ? 'true' : 'false'}>
         <div className="save-bar-left">
-          <Button variant={hasDraft ? 'accent' : 'primary'} size="sm" disabled={saving} onClick={handleSave}>
-            <Icon name="check" size={14} />
+          <Button variant={hasDraft ? 'accent' : 'primary'} size="sm" loading={saving} onClick={handleSave}>
+            {!saving ? <Icon name="check" size={14} /> : null}
             {saving ? '保存中…' : '保存设定'}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
@@ -163,4 +235,4 @@ export function SettingsForm({
       <SettingsPreviewModal open={previewOpen} onOpenChange={setPreviewOpen} settingsText={settingsText} />
     </div>
   )
-}
+})

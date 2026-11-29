@@ -17,10 +17,12 @@ export class StudioService {
 
   getStudio(): StudioOverview {
     const records = this.repos.profiles.listAll()
+    const activeProfileId = this.repos.activations.getActiveProfileId()
+    const capabilities = this.getMuse().getCapabilities()
     return {
-      profiles: records.map((r) => this.profiles.toDomain(r)),
-      activeProfileId: this.repos.activations.getActiveProfileId(),
-      capabilities: this.getMuse().getCapabilities(),
+      profiles: this.profiles.toDomainBatch(records, { activeProfileId, capabilities }),
+      activeProfileId,
+      capabilities,
     }
   }
 

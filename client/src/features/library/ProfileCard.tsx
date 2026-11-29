@@ -1,5 +1,6 @@
-import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import type { CharacterProfile } from '../../../../shared'
+import { usePrefetchProfileDetail } from '../../core/hooks/useStudioQueries'
 import { useTheme } from '../../core/store/theme.store'
 import { useUiPrefs } from '../../core/store/ui-prefs.store'
 import { formatIndex, formatShortId } from '../../core/utils/format'
@@ -13,6 +14,7 @@ import {
   type RuntimeMediaSource,
 } from '../../ui'
 import { useCardFlipStage } from './useCardFlipStage'
+import { useSpatialTilt } from './useSpatialTilt'
 
 export const ProfileCard = memo(function ProfileCard({
   profile,
@@ -29,23 +31,30 @@ export const ProfileCard = memo(function ProfileCard({
   isActive: boolean
   runtimeBase?: RuntimeMediaSource | null
   livePreviewSource?: RuntimeMediaSource | null
-  onOpen: () => void
-  onToggleFavorite: () => void
-  onRestore?: () => void
+  onOpen: (id: string) => void
+  onToggleFavorite: (id: string) => void
+  onRestore?: (id: string) => void
 }) {
   const { theme, dark } = useTheme()
   const { prefs } = useUiPrefs()
+  const prefetchProfile = usePrefetchProfileDetail()
+  const cardRef = useRef<HTMLElement>(null)
+  const specularRef = useRef<HTMLDivElement>(null)
   const stageZoneRef = useRef<HTMLDivElement>(null)
   const infoRef = useRef<HTMLButtonElement>(null)
-  const canvasRef = useRef<HTMLDivElement>(null)
 
   const configured = profile.progress?.configured ?? 0
   const total = profile.progress?.total ?? 1
   const pct = Math.round((configured / Math.max(total, 1)) * 100)
-  const coverSource = sourceFromCoverUrl(
-    profile.coverUrl ?? '/assets/runtime/base.webp',
-    `${profile.name} 封面`,
-    runtimeBase,
+
+  const coverSource = useMemo(
+    () =>
+      sourceFromCoverUrl(
+        profile.coverUrl ?? '/assets/runtime/base.webp',
+        `${profile.name} 封面`,
+        runtimeBase,
+      ),
+    [profile.coverUrl, profile.name, runtimeBase],
   )
   const plateIndex = formatIndex(index)
 
@@ -61,45 +70,70 @@ export const ProfileCard = memo(function ProfileCard({
   )
 
   const flip = useCardFlipStage({ enabled: canLivePreview, videoUrl: liveVideoUrl })
+  const isSpinning = flip.spinPhase === 'entering' || flip.spinPhase === 'leaving'
+  const tilt = useSpatialTilt(cardRef, {
+    maxTiltDeg: 4.8,
+    disabled: isSpinning,
+    damping: 0.15,
+    specularRef,
+  })
 
   useEffect(() => {
     const zone = stageZoneRef.current
     const info = infoRef.current
     if (!zone || !info) return
+    let lastReserve = -1
     const sync = () => {
       const gap = parseFloat(window.getComputedStyle(zone).rowGap || '10') || 10
-      zone.style.setProperty('--info-reserve', `${Math.ceil(info.offsetHeight + gap)}px`)
+      const nextReserve = Math.ceil(info.offsetHeight + gap)
+      if (nextReserve !== lastReserve) {
+        lastReserve = nextReserve
+        zone.style.setProperty('--info-reserve', `${nextReserve}px`)
+      }
     }
     sync()
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null
     ro?.observe(info)
-    ro?.observe(zone)
     return () => ro?.disconnect()
   }, [prefs.cardScale, prefs.fontSize, profile.tags.length, profile.description])
 
-  const onMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const el = canvasRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    el.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`)
-    el.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`)
-  }
+  const openThis = () => onOpen(profile.id)
 
   return (
     <article
+      ref={cardRef}
       className="gallery-plate"
+      data-context-profile-id={profile.id}
       style={{ ['--stagger' as string]: Math.min(index - 1, 8) }}
       data-active={isActive ? 'true' : 'false'}
       data-archived={profile.archivedAt ? 'true' : 'false'}
       data-spin={flip.spinPhase}
       data-expanded={flip.isExpanded ? 'true' : 'false'}
-      onPointerEnter={flip.onPointerEnter}
-      onPointerLeave={flip.onPointerLeave}
-      onPointerMove={onMove}
+      onPointerEnter={() => {
+        prefetchProfile(profile.id)
+        flip.onPointerEnter()
+      }}
+      onFocus={() => prefetchProfile(profile.id)}
+      onPointerLeave={() => {
+        flip.onPointerLeave()
+        tilt.onPointerLeave()
+      }}
+      onPointerMove={tilt.onPointerMove}
     >
+      <div className="plate-housing-specular" aria-hidden>
+        <div ref={specularRef} className="plate-housing-specular-glow" />
+      </div>
+
       <div className="plate-top-meta">
-        <span className="plate-top-name">{profile.name}</span>
-        <span className="plate-top-index">{isActive ? `使用中 · ${plateIndex}` : `NO.${plateIndex}`}</span>
+        <span className="plate-top-name">
+          {theme === 'blackrock' && isActive ? (
+            <Icon name="brsStar" size={10} className="brs-inline-star" />
+          ) : null}
+          <span>{profile.name}</span>
+        </span>
+        <span className="plate-top-index type-sculpted-num">
+          {isActive ? `使用中 · ${plateIndex}` : `NO.${plateIndex}`}
+        </span>
       </div>
 
       <div ref={stageZoneRef} className="plate-stage-zone">
@@ -109,7 +143,7 @@ export const ProfileCard = memo(function ProfileCard({
           ref={infoRef}
           type="button"
           className="plate-btn plate-info-plaque"
-          onClick={onOpen}
+          onClick={openThis}
           tabIndex={flip.isExpanded ? -1 : 0}
           aria-label={`进入 ${profile.name}${profile.subtitle ? ` · ${profile.subtitle}` : ''} 详情`}
         >
@@ -137,7 +171,7 @@ export const ProfileCard = memo(function ProfileCard({
               <Icon name="arrowRight" size={13} className="plate-enter-arrow" />
             </div>
             <div className="plate-progress" aria-hidden>
-              <span style={{ width: `${pct}%` }} />
+              <span style={{ transform: `scaleX(${pct / 100})` }} />
             </div>
           </div>
         </button>
@@ -146,7 +180,7 @@ export const ProfileCard = memo(function ProfileCard({
           <div className="plate-flip-scene">
             <div className="plate-flip-card">
               <div className="plate-face plate-face-front">
-                <div ref={canvasRef} className="plate-face-inner plate-canvas reg-frame">
+                <div className="plate-face-inner plate-canvas reg-frame">
                   <div className="plate-overlay-tools">
                     {profile.archivedAt && onRestore ? (
                       <Button
@@ -154,7 +188,7 @@ export const ProfileCard = memo(function ProfileCard({
                         size="sm"
                         onClick={(e) => {
                           e.stopPropagation()
-                          onRestore()
+                          onRestore(profile.id)
                         }}
                       >
                         <Icon name="restore" size={13} />
@@ -169,7 +203,7 @@ export const ProfileCard = memo(function ProfileCard({
                       aria-pressed={profile.favorite}
                       onClick={(e) => {
                         e.stopPropagation()
-                        onToggleFavorite()
+                        onToggleFavorite(profile.id)
                       }}
                     >
                       <Icon name={profile.favorite ? 'starFill' : 'star'} size={13} />
@@ -179,10 +213,12 @@ export const ProfileCard = memo(function ProfileCard({
                   <button
                     type="button"
                     className="plate-media-hit"
-                    onClick={onOpen}
+                    onClick={openThis}
                     aria-label={`打开 ${profile.name}${profile.subtitle ? ` · ${profile.subtitle}` : ''}`}
                   >
                     <div className="plate-still-layer" data-hidden={flip.showLiveFace ? 'true' : 'false'}>
+                      <div className="plate-vitrine-beam" aria-hidden />
+                      <div className="plate-vitrine-floor" aria-hidden />
                       <RuntimeMedia
                         source={coverSource}
                         badge={false}
@@ -218,7 +254,7 @@ export const ProfileCard = memo(function ProfileCard({
                       </div>
                     ) : null}
 
-                    <div className="plate-sheen" aria-hidden />
+                    <div className="plate-glass-glint" aria-hidden />
                   </button>
                 </div>
                 <div className="plate-flip-glint" aria-hidden />

@@ -1,9 +1,18 @@
-import { useMemo, useState } from 'react'
+import { memo, useDeferredValue, useMemo, useState } from 'react'
 import type { CharacterProfile } from '../../../../shared'
 import { useTheme } from '../../core/store/theme.store'
 import { useUiPrefs, type CardScalePreset } from '../../core/store/ui-prefs.store'
 import { formatIndex } from '../../core/utils/format'
-import { Button, EmptyState, Icon, LoadingNote, SearchInput, Segmented, type RuntimeMediaSource } from '../../ui'
+import {
+  ArchiveSkeleton,
+  BlackRockAtmosphere,
+  Button,
+  EmptyState,
+  Icon,
+  SearchInput,
+  Segmented,
+  type RuntimeMediaSource,
+} from '../../ui'
 import { ActivePlinth } from './ActivePlinth'
 import { AddProfileCard } from './AddProfileCard'
 import { ArchiveIndexView } from './ArchiveIndexView'
@@ -15,34 +24,22 @@ const DENSITY_OPTIONS: ReadonlyArray<{ value: CardScalePreset; label: string }> 
   { value: 'large', label: 'L' },
 ]
 
-export function LibraryView({
+export const LibraryView = memo(function LibraryView({
   allProfiles,
-  profiles,
   activeProfileId,
   runtimeMap,
   loading,
   error,
-  filtered,
-  query,
-  onlyFavorites,
-  setQuery,
-  setOnlyFavorites,
   onOpen,
   onToggleFavorite,
   onRestore,
   onOpenCreate,
 }: {
   allProfiles: CharacterProfile[]
-  profiles: CharacterProfile[]
   activeProfileId: string | null
   runtimeMap: Map<string, RuntimeMediaSource>
   loading: boolean
   error: boolean
-  filtered: boolean
-  query: string
-  onlyFavorites: boolean
-  setQuery: (value: string) => void
-  setOnlyFavorites: (value: boolean) => void
   onOpen: (id: string) => void
   onToggleFavorite: (id: string) => void
   onRestore: (id: string) => void
@@ -50,7 +47,26 @@ export function LibraryView({
 }) {
   const { theme, descriptor } = useTheme()
   const { prefs, updatePrefs } = useUiPrefs()
+  const [query, setQuery] = useState('')
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [mode, setMode] = useState<'wall' | 'index'>('wall')
+
+  const deferredQuery = useDeferredValue(query)
+  const filtered = deferredQuery.trim().length > 0 || onlyFavorites
+
+  const profiles = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase()
+    if (!q && !onlyFavorites) return allProfiles
+    return allProfiles.filter((profile) => {
+      if (onlyFavorites && !profile.favorite) return false
+      if (!q) return true
+      return (
+        profile.name.toLowerCase().includes(q) ||
+        (profile.subtitle ?? '').toLowerCase().includes(q) ||
+        (profile.description ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [allProfiles, deferredQuery, onlyFavorites])
 
   const runtimeBase = runtimeMap.get('base') ?? null
   const liveIdle = runtimeMap.get('idle') ?? null
@@ -61,7 +77,7 @@ export function LibraryView({
   )
   const favCount = useMemo(() => allProfiles.filter((p) => p.favorite).length, [allProfiles])
 
-  if (loading) return <LoadingNote>正在载入角色档案…</LoadingNote>
+  if (loading) return <ArchiveSkeleton />
 
   if (error) {
     return (
@@ -76,8 +92,11 @@ export function LibraryView({
   return (
     <div className="archive-canvas">
       <div className="archive-backdrop" aria-hidden>
+        <div className="archive-skylight" />
         <div className="archive-ambient-glow" />
         <div className="archive-grid-mesh" />
+        <div className="archive-floor-plane" />
+        <BlackRockAtmosphere variant="archive" />
         <div className="archive-watermark">
           <Icon name={theme === 'blackrock' ? 'brsStar' : 'mark'} size={420} />
         </div>
@@ -86,13 +105,19 @@ export function LibraryView({
       <header className="archive-header">
         <div className="archive-masthead">
           <div className="archive-eyebrow">
-            <span className="exhibit-kicker-dot" style={{ width: 5, height: 5 }} aria-hidden />
+            {theme === 'blackrock' ? (
+              <Icon name="brsStar" size={10} className="brs-inline-star" />
+            ) : (
+              <span className="exhibit-kicker-dot" style={{ width: 5, height: 5 }} aria-hidden />
+            )}
             <span>{descriptor.vaultEyebrow}</span>
           </div>
           <div className="archive-title-row">
             <h1 className="archive-title">
-              角色档案
-              <span className="archive-title-serif">Collection</span>
+              <span className="archive-title-cn type-sculpted-title" data-text="角色档案">
+                角色档案
+              </span>
+              <span className="archive-title-serif type-sculpted-serif">Collection</span>
             </h1>
             <span className="archive-title-divider" aria-hidden />
             <div className="archive-stats">
@@ -219,9 +244,9 @@ export function LibraryView({
                 isActive={profile.id === activeProfileId}
                 runtimeBase={runtimeBase}
                 livePreviewSource={liveIdle}
-                onOpen={() => onOpen(profile.id)}
-                onToggleFavorite={() => onToggleFavorite(profile.id)}
-                onRestore={profile.archivedAt ? () => onRestore(profile.id) : undefined}
+                onOpen={onOpen}
+                onToggleFavorite={onToggleFavorite}
+                onRestore={profile.archivedAt ? onRestore : undefined}
               />
             ))}
 
@@ -235,6 +260,7 @@ export function LibraryView({
             activeProfileId={activeProfileId}
             runtimeBase={runtimeBase}
             onOpen={onOpen}
+            onToggleFavorite={onToggleFavorite}
           />
         )}
 
@@ -245,4 +271,4 @@ export function LibraryView({
       </div>
     </div>
   )
-}
+})

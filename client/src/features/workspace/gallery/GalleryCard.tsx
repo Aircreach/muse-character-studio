@@ -66,6 +66,7 @@ function LocalCompareGrid({
         <div className="media-11">
           <RuntimeMedia
             source={localSource}
+            mode="hover-play"
             badge={false}
             emptyTitle="本地无素材"
             emptyNote="该状态没有本地素材。"
@@ -77,6 +78,7 @@ function LocalCompareGrid({
         <div className="media-11">
           <RuntimeMedia
             source={runtimeSource}
+            mode="hover-play"
             badge={false}
             emptyTitle={empty.title}
             emptyNote={empty.note}
@@ -103,10 +105,10 @@ export const GalleryCard = memo(function GalleryCard({
   slot: StateSlot | undefined
   runtimeMedia?: RuntimeMediaSource | null
   onPreview: (source: RuntimeMediaSource, label: string) => void
-  onSelectAsset: (assetId: string) => void
-  onUpload: () => void
+  onSelectAsset: (stateKey: string, assetId: string) => void
+  onUpload: (stateKey: string) => void
   onGenerate: () => void
-  onReplace: () => void
+  onReplace: (stateKey: string) => void
 }) {
   const [compare, setCompare] = useState(false)
   const selected = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
@@ -125,6 +127,7 @@ export const GalleryCard = memo(function GalleryCard({
         <div className="base-anchor-media">
           <RuntimeMedia
             source={localSource}
+            mode="hover-play"
             badge={false}
             emptyTitle={empty.title}
             emptyNote={empty.note}
@@ -163,7 +166,7 @@ export const GalleryCard = memo(function GalleryCard({
                     key={a.linkId}
                     type="button"
                     className="thumb"
-                    onClick={() => onSelectAsset(a.id)}
+                    onClick={() => onSelectAsset(def.stateKey, a.id)}
                     aria-pressed={a.isSelected}
                     aria-label={`选择素材 ${a.filePath}`}
                   >
@@ -177,7 +180,7 @@ export const GalleryCard = memo(function GalleryCard({
           ) : null}
 
           <div className="action-row">
-            <Button variant="primary" size="sm" onClick={onUpload}>
+            <Button variant="primary" size="sm" onClick={() => onUpload(def.stateKey)}>
               <Icon name="upload" size={14} />
               上传素材
             </Button>
@@ -186,7 +189,7 @@ export const GalleryCard = memo(function GalleryCard({
               前往生成
             </Button>
             {selected ? (
-              <Button variant="ghost" size="sm" onClick={onReplace}>
+              <Button variant="ghost" size="sm" onClick={() => onReplace(def.stateKey)}>
                 替换当前形象
               </Button>
             ) : null}
@@ -216,6 +219,7 @@ export const GalleryCard = memo(function GalleryCard({
           <div className="media-43" style={{ borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
             <RuntimeMedia
               source={localSource}
+              mode="hover-play"
               badge={false}
               emptyTitle={empty.title}
               emptyNote={empty.note}
@@ -250,6 +254,7 @@ export const GalleryCard = memo(function GalleryCard({
       <div className="media-43">
         <RuntimeMedia
           source={primaryRuntimeSource}
+          mode="hover-play"
           badge={false}
           emptyTitle={empty.title}
           emptyNote={empty.note}
@@ -277,7 +282,7 @@ export const GalleryCard = memo(function GalleryCard({
                 key={a.linkId}
                 type="button"
                 className="thumb"
-                onClick={() => onSelectAsset(a.id)}
+                onClick={() => onSelectAsset(def.stateKey, a.id)}
                 aria-pressed={a.isSelected}
                 aria-label={`选择素材 ${a.filePath}`}
               >
@@ -291,23 +296,23 @@ export const GalleryCard = memo(function GalleryCard({
 
         {isConfigurable ? (
           <div className="action-row" style={{ marginTop: 'auto', paddingTop: 4 }}>
-            <Button variant="primary" size="sm" onClick={onUpload}>
+            <Button variant="primary" size="sm" onClick={() => onUpload(def.stateKey)}>
               <Icon name="upload" size={14} />
               上传
             </Button>
             {selected ? (
-              <Button variant="ghost" size="sm" onClick={onReplace}>
+              <Button variant="ghost" size="sm" onClick={() => onReplace(def.stateKey)}>
                 替换
               </Button>
             ) : null}
             <Button variant="ghost" size="sm" onClick={() => setCompare((v) => !v)}>
-              <Icon name="compare" size={14} />
+              <Icon name="compare" size={13} />
               {compare ? '收起' : '对照'}
             </Button>
           </div>
         ) : (
           <div className="split" style={{ marginTop: 'auto', paddingTop: 4 }}>
-            <StatusMark tone="accent" label="Muse 运行时 · 只读" />
+            <StatusMark tone="accent" label="Muse 运行时 · 悬停播放" />
             <Button variant="ghost" size="sm" onClick={() => setCompare((v) => !v)}>
               <Icon name="compare" size={14} />
               {compare ? '收起对照' : '对比本地'}

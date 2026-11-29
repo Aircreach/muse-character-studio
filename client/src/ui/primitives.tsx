@@ -26,19 +26,40 @@ const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
 export function Button({
   variant = 'outline',
   size = 'md',
+  loading = false,
   asChild,
   className = '',
   type,
+  disabled,
+  children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
   size?: ButtonSize
+  loading?: boolean
   asChild?: boolean
 }) {
   const Comp = asChild ? Slot : 'button'
   const classes = `btn btn-${size} ${BUTTON_VARIANT_CLASS[variant]} ${className}`.trim()
-  if (asChild) return <Comp className={classes} {...props} />
-  return <Comp className={classes} type={type ?? 'button'} {...props} />
+  if (asChild) {
+    return (
+      <Comp className={classes} {...props}>
+        {children}
+      </Comp>
+    )
+  }
+  return (
+    <Comp
+      className={classes}
+      type={type ?? 'button'}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading ? <span className="btn-spinner" aria-hidden /> : null}
+      {children}
+    </Comp>
+  )
 }
 
 export function MediaImage({
@@ -183,11 +204,17 @@ export function EmptyState({
   )
 }
 
-export function LoadingNote({ children }: { children: ReactNode }) {
+export function LoadingNote({ children, eyebrow = 'MUSE // LOADING' }: { children: ReactNode; eyebrow?: string }) {
   return (
     <div className="loading-note" role="status">
       <BrandCardSpinner size="md" />
+      <span className="loading-note-eyebrow">{eyebrow}</span>
       <p className="loading-note-text">{children}</p>
+      <div className="loading-dots" aria-hidden>
+        <span />
+        <span />
+        <span />
+      </div>
     </div>
   )
 }

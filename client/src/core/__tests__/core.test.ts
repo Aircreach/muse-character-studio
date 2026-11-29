@@ -12,6 +12,10 @@ import {
 } from '../../../../shared'
 import { encodeFilesForTransport } from '../api/client'
 import { createDefaultCommandRegistry } from '../commands/command-registry'
+import { createMediaPreloader } from '../media/media-preloader'
+import { frameScheduler } from '../motion'
+import { clearNotices, pushNotice } from '../store/notices.store'
+import { getViewKey, studioUiActions } from '../store/studio-ui.store'
 import { formatIndex, formatShortId, formatTimecode, getErrorMessage } from '../utils/format'
 import { formatTagsText, parseTagsText } from '../utils/tags'
 import { mediaKindFromUrl, sourceFromAsset, sourceFromCoverUrl } from '../../ui/media/media-source'
@@ -159,5 +163,50 @@ describe('Frontend Core Utilities & Transport Encoding', () => {
     expect(reconciled.matchedStates).toEqual(['idle'])
     expect(reconciled.missingStates).toEqual(['custom_new'])
     expect(reconciled.unmatchedItems.map((i) => i.stateKey)).toEqual(['working'])
+  })
+
+  test('FrameScheduler manages task wake/sleep/dispose cleanly', () => {
+    const handle = frameScheduler.register(() => false)
+    expect(handle.isActive()).toBe(false)
+    handle.wake()
+    expect(handle.isActive()).toBe(true)
+    expect(frameScheduler.activeTaskCount).toBeGreaterThanOrEqual(1)
+    handle.sleep()
+    expect(handle.isActive()).toBe(false)
+    handle.dispose()
+    expect(handle.isActive()).toBe(false)
+  })
+
+  test('studioUiActions and notices store transition cleanly without side-effect leaks', () => {
+    studioUiActions.reset()
+    expect(getViewKey({ kind: 'home' })).toBe('home')
+    expect(getViewKey({ kind: 'workspace', id: 'p1' })).toBe('workspace:p1')
+    studioUiActions.navigate({ kind: 'library' })
+    studioUiActions.toggleCommand()
+    studioUiActions.togglePrefs()
+    studioUiActions.reset()
+
+    clearNotices()
+    pushNotice('测试通知')
+    clearNotices()
+  })
+
+  test('MediaPreloader deduplicates requests and enforces LRU eviction cap', () => {
+    const loaded: string[] = []
+    const preloader = createMediaPreloader(2, (url) => loaded.push(url))
+    preloader.warm('/assets/runtime-media/idle.mp4', 'video')
+    preloader.warm('/assets/runtime-media/idle.mp4', 'video')
+    preloader.warm('/assets/runtime-media/waking.mp4', 'video')
+    expect(loaded).toEqual(['/assets/runtime-media/idle.mp4', '/assets/runtime-media/waking.mp4'])
+    expect(preloader.size()).toBe(2)
+
+    // Touch idle so waking becomes LRU, then insert working -> waking evicted
+    preloader.warm('/assets/runtime-media/idle.mp4', 'video')
+    preloader.warm('/assets/runtime-media/working.mp4', 'video')
+    expect(preloader.has('/assets/runtime-media/idle.mp4')).toBe(true)
+    expect(preloader.has('/assets/runtime-media/working.mp4')).toBe(true)
+    expect(preloader.has('/assets/runtime-media/waking.mp4')).toBe(false)
+    preloader.clear()
+    expect(preloader.size()).toBe(0)
   })
 })
