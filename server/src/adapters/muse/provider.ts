@@ -12,10 +12,27 @@ import { RUNTIME_BASE_MD5, type Capabilities, type RuntimeAssetsResult } from '.
 
 export const MUSE_DEPENDENT_CODE = 'MUSE_DEPENDENT'
 export { RUNTIME_BASE_MD5 }
-export const RUNTIME_BASE_HINT =
-  '本地没有 base.webp：client/src/assets/runtime/ 下只有说明、没有大图。' +
-  '已知同字节副本在 ~/workspace/reverse-test/v1-exact.webp（MD5 2fb6bdc0c46ff85bdc77bc6285d26d9d，1600×1600，164690 字节），' +
-  '把它复制到 server/data/runtime-base.webp 后重试；或在线上工作室用系统页“一键导入运行时原图”。'
+
+/** Ordered relative lookup paths for local runtime base image (manual override first, then repo assets). */
+export const RUNTIME_BASE_CANDIDATE_PATHS = [
+  'server/data/runtime-base.webp',
+  'client/src/assets/runtime/base.webp',
+  'server/data/runtime-media/base.webp',
+] as const
+
+export function formatRuntimeBaseHint(
+  searchedPaths: readonly string[] = RUNTIME_BASE_CANDIDATE_PATHS,
+): string {
+  const pathList = searchedPaths.join('、')
+  return (
+    `本地未找到运行时原图（已按顺序查找：${pathList}）。` +
+    '仓库默认自带示例原图（MD5 2fb6bdc0c46ff85bdc77bc6285d26d9d，1600×1600，164690 字节）：' +
+    '可从仓库恢复 client/src/assets/runtime/base.webp 或 server/data/runtime-media/base.webp，' +
+    '或手动放置自定义原图到 server/data/runtime-base.webp 后重试。'
+  )
+}
+
+export const RUNTIME_BASE_HINT = formatRuntimeBaseHint()
 
 /** 带机器可读 code 的 Muse 依赖错误；http.ts 把它原样放进 { error }。 */
 export class MuseDependentError extends Error {

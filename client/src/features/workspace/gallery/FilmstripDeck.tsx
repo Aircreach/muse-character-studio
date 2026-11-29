@@ -1,5 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { StateDefinition, StateSlot } from '../../../../../shared'
+import {
+  getEffectiveStateKind,
+  isStateEffectiveConfigurable,
+  type GroupedStateDefs,
+  type StateDefinition,
+  type StateSlot,
+} from '../../../../../shared'
 import { BrandCardFace, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
 
 export function FilmstripDeck({
@@ -16,7 +22,7 @@ export function FilmstripDeck({
   deckRef: RefObject<HTMLDivElement | null>
   stripRef: RefObject<HTMLDivElement | null>
   edges: { left: boolean; right: boolean }
-  orderedDefs: { base: StateDefinition[]; runtime: StateDefinition[]; concept: StateDefinition[]; all: StateDefinition[] }
+  orderedDefs: GroupedStateDefs
   slots: StateSlot[]
   runtimeMedia: Map<string, RuntimeMediaSource>
   activeStateKey: string
@@ -37,10 +43,31 @@ export function FilmstripDeck({
   const renderTile = (def: StateDefinition) => {
     const slot = slots.find((s) => s.stateKey === def.stateKey)
     const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
-    const isCfg = def.configurable || def.stateKey === 'base'
-    const rt = def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
-    const thumbSource = isCfg ? (sel ? sourceFromAsset(sel) : null) : rt
-    const dotTone = isCfg ? (sel ? 'dot-good' : 'dot-warn') : def.runtimeStateKey ? 'dot-accent' : 'dot-neutral'
+    const kind = getEffectiveStateKind(def)
+    const isCfg = isStateEffectiveConfigurable(def)
+    const rt = kind === 'runtime_active' && def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+    const thumbSource =
+      kind === 'base'
+        ? sel
+          ? sourceFromAsset(sel)
+          : null
+        : kind === 'runtime_active'
+          ? isCfg
+            ? (sel ? sourceFromAsset(sel) : rt)
+            : rt
+          : sel
+            ? sourceFromAsset(sel)
+            : null
+    const dotTone =
+      kind === 'base' || isCfg
+        ? sel
+          ? 'dot-good'
+          : 'dot-warn'
+        : kind === 'runtime_active'
+          ? 'dot-accent'
+          : kind === 'runtime_retired' && sel
+            ? 'dot-warn'
+            : 'dot-neutral'
 
     return (
       <button
@@ -96,12 +123,16 @@ export function FilmstripDeck({
         onScroll={onSyncEdges}
       >
         {orderedDefs.base.map(renderTile)}
-        <span className="film-sep" aria-hidden />
-        {orderedDefs.runtime.map(renderTile)}
-        {orderedDefs.concept.length > 0 ? (
+        {orderedDefs.runtime.length > 0 ? (
           <>
             <span className="film-sep" aria-hidden />
-            {orderedDefs.concept.map(renderTile)}
+            {orderedDefs.runtime.map(renderTile)}
+          </>
+        ) : null}
+        {orderedDefs.extension.length > 0 ? (
+          <>
+            <span className="film-sep" aria-hidden />
+            {orderedDefs.extension.map(renderTile)}
           </>
         ) : null}
       </div>

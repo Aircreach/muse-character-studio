@@ -17,7 +17,7 @@ export function LoupeCarousel({
   activeDef,
   activeIdx,
   totalCount,
-  activeIsConfigurable,
+  allowCompare,
   activeLoupeSource,
   activeLocalSource,
   activeRuntimeSource,
@@ -36,7 +36,7 @@ export function LoupeCarousel({
   activeDef: StateDefinition
   activeIdx: number
   totalCount: number
-  activeIsConfigurable: boolean
+  allowCompare: boolean
   activeLoupeSource: RuntimeMediaSource | null
   activeLocalSource: RuntimeMediaSource | null
   activeRuntimeSource: RuntimeMediaSource | null
@@ -80,7 +80,7 @@ export function LoupeCarousel({
       ) : null}
 
       <div className="loupe-stage-box reg-frame" data-backdrop={backdrop}>
-        {splitCompare && !activeIsConfigurable ? (
+        {splitCompare && allowCompare ? (
           <SplitCompareStage
             localSource={activeLocalSource}
             runtimeSource={activeRuntimeSource}

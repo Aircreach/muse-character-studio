@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
+import { reconcileRuntimeAssetsResult, type Capabilities } from '../../../../shared'
 import type { RuntimeMediaSource } from '../../ui/media/media-source'
 import { api, studioKeys } from '../api'
 
@@ -12,7 +13,7 @@ export function useStudioOverview() {
   })
 }
 
-export function useRuntimeMediaMap() {
+export function useRuntimeMediaMap(capabilities?: Capabilities | null) {
   const query = useQuery({
     queryKey: studioKeys.runtimeAssets,
     queryFn: () => api.getRuntimeAssets({}),
@@ -20,9 +21,14 @@ export function useRuntimeMediaMap() {
     staleTime: 5 * 60 * 1000,
   })
 
+  const reconciled = useMemo(
+    () => reconcileRuntimeAssetsResult(query.data, capabilities),
+    [capabilities, query.data],
+  )
+
   const map = useMemo(() => {
     const out = new Map<string, RuntimeMediaSource>()
-    for (const item of query.data?.items ?? []) {
+    for (const item of reconciled.items) {
       out.set(item.stateKey, {
         kind: item.kind,
         url: item.url,
@@ -33,12 +39,13 @@ export function useRuntimeMediaMap() {
       })
     }
     return out
-  }, [query.data])
+  }, [reconciled])
 
   return {
     query,
+    reconciled,
     runtimeMap: map,
-    runtimeCount: query.data?.items.length ?? 0,
+    runtimeCount: reconciled.stateItems.length,
     runtimeBase: map.get('base') ?? null,
     liveIdle: map.get('idle') ?? null,
   }

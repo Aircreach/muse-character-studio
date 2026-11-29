@@ -29,7 +29,7 @@ export class GenerationService {
     extra: string
   }): Promise<{ candidate: GenerationCandidate; jobId: string }> {
     const detail = this.profiles.getDetail(input.profileId)
-    this.stateDefs.requireByKey(input.stateKey)
+    this.stateDefs.ensureUsableByKey(input.stateKey)
     const jobId = uuidv7()
 
     try {
@@ -120,7 +120,7 @@ export class GenerationService {
     if (asset.status !== 'candidate') {
       throw new ConflictError('adoptCandidate：该素材不是候选（status 不是 candidate），无需采纳')
     }
-    this.stateDefs.requireByKey(input.stateKey)
+    this.stateDefs.ensureUsableByKey(input.stateKey)
 
     this.repos.uow.transaction(() => {
       this.repos.assets.promoteCandidateToAsset(input.assetId)

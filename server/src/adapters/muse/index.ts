@@ -1,8 +1,10 @@
 export {
   MUSE_DEPENDENT_CODE,
   MuseDependentError,
+  RUNTIME_BASE_CANDIDATE_PATHS,
   RUNTIME_BASE_HINT,
   RUNTIME_BASE_MD5,
+  formatRuntimeBaseHint,
   type MuseActivationSnapshot,
   type MuseCapabilities,
   type MuseGenerateInput,

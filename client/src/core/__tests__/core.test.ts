@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { SETTINGS_FIELDS, SETTINGS_FIELD_SPECS, SETTINGS_GROUPS } from '../../../../shared'
+import {
+  AUDITED_CAPABILITIES,
+  SETTINGS_FIELDS,
+  SETTINGS_FIELD_SPECS,
+  SETTINGS_GROUPS,
+  buildCapabilities,
+  groupStateDefinitions,
+  projectStateDefinitions,
+  reconcileRuntimeAssetsResult,
+  type StateDefinition,
+} from '../../../../shared'
 import { encodeFilesForTransport } from '../api/client'
 import { createDefaultCommandRegistry } from '../commands/command-registry'
 import { formatIndex, formatShortId, formatTimecode, getErrorMessage } from '../utils/format'
@@ -105,5 +115,49 @@ describe('Frontend Core Utilities & Transport Encoding', () => {
     const paired = sourceFromCoverUrl('/assets/runtime/base.webp', '封面', runtimeBase)
     expect(paired?.darkUrl).toBe('/assets/runtime-media/base-dark.webp')
     expect(paired?.alt).toBe('封面')
+  })
+
+  test('shared capability projection and media reconciliation stay consistent across shrink/expand', () => {
+    const shrunkCaps = buildCapabilities({
+      ...AUDITED_CAPABILITIES,
+      runtimeStates: [
+        { stateKey: 'idle', name: '待机', kind: '视频' },
+        { stateKey: 'custom_new', name: '新状态', kind: '视频' },
+      ],
+    })
+    expect(shrunkCaps.availableStates).toEqual(['idle', 'custom_new'])
+
+    const dbDefs: StateDefinition[] = [
+      { id: '1', stateKey: 'base', name: '基础', description: '', required: true, configurable: true, runtimeStateKey: null, sortOrder: 0 },
+      { id: '2', stateKey: 'idle', name: '待机', description: '', required: false, configurable: false, runtimeStateKey: 'idle', sortOrder: 1 },
+      { id: '3', stateKey: 'working', name: '工作', description: '', required: false, configurable: false, runtimeStateKey: 'working', sortOrder: 2 },
+      { id: '4', stateKey: 'thinking', name: '思考', description: '', required: false, configurable: false, runtimeStateKey: null, sortOrder: 3 },
+    ]
+
+    const projected = projectStateDefinitions(dbDefs, shrunkCaps)
+    const grouped = groupStateDefinitions(projected)
+    expect(grouped.base.map((d) => d.stateKey)).toEqual(['base'])
+    expect(grouped.runtime.map((d) => d.stateKey)).toEqual(['idle', 'custom_new'])
+    expect(grouped.retired.map((d) => d.stateKey)).toEqual(['working'])
+    expect(grouped.concept.map((d) => d.stateKey)).toEqual(['thinking'])
+
+    // Legacy RuntimeAssetsResult payload (only `items`) reconciles cleanly against shrunkCaps
+    const reconciled = reconcileRuntimeAssetsResult(
+      {
+        baseImageUrl: '/assets/runtime-media/base.webp',
+        baseSha256: null,
+        stateFrames: {},
+        items: [
+          { stateKey: 'base', kind: 'image', url: '/base.webp', posterUrl: null, darkUrl: null, label: 'base' },
+          { stateKey: 'idle', kind: 'video', url: '/idle.mp4', posterUrl: null, darkUrl: null, label: 'idle' },
+          { stateKey: 'working', kind: 'video', url: '/working.mp4', posterUrl: null, darkUrl: null, label: 'working' },
+        ],
+      },
+      shrunkCaps,
+    )
+    expect(reconciled.baseItem?.stateKey).toBe('base')
+    expect(reconciled.matchedStates).toEqual(['idle'])
+    expect(reconciled.missingStates).toEqual(['custom_new'])
+    expect(reconciled.unmatchedItems.map((i) => i.stateKey)).toEqual(['working'])
   })
 })

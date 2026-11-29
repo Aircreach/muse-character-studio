@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LIMITS, type GenerationCandidate } from '../../../../../shared'
+import { LIMITS, type GenerationCandidate, type StateDefinition } from '../../../../../shared'
 import { useDraft } from '../../../core/hooks/useDraft'
 import {
   Badge,
@@ -24,7 +24,7 @@ export function GeneratePanel({
   generating,
 }: {
   profileId: string
-  stateDefs: Array<{ stateKey: string; name: string }>
+  stateDefs: StateDefinition[]
   candidates: GenerationCandidate[]
   onGenerate: (stateKey: string, stateBrief: string, extra: string) => Promise<unknown>
   onAdopt: (candidateId: string, stateKey: string) => void
@@ -32,7 +32,10 @@ export function GeneratePanel({
   onPreview: (source: RuntimeMediaSource, label: string) => void
   generating: boolean
 }) {
-  const [stateKey, setStateKey] = useState(stateDefs[0]?.stateKey ?? 'base')
+  const [selectedKey, setSelectedKey] = useState('')
+  const stateKey = stateDefs.some((d) => d.stateKey === selectedKey)
+    ? selectedKey
+    : (stateDefs[0]?.stateKey ?? 'base')
   const brief = useDraft('generate-brief', `${profileId}:${stateKey}`, { stateBrief: '', extra: '' })
 
   return (
@@ -51,7 +54,7 @@ export function GeneratePanel({
                   type="button"
                   className="state-select-pill"
                   aria-pressed={stateKey === d.stateKey}
-                  onClick={() => setStateKey(d.stateKey)}
+                  onClick={() => setSelectedKey(d.stateKey)}
                 >
                   <span>{d.name}</span>
                   <span className="state-select-key">{d.stateKey}</span>

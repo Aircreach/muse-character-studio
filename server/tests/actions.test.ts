@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { EMPTY_SETTINGS, PROFILE_EXPORT_FORMAT, SETTINGS_FIELDS } from '../../shared'
+import { join, resolve } from 'node:path'
+import {
+  EMPTY_SETTINGS,
+  PROFILE_EXPORT_FORMAT,
+  SETTINGS_FIELDS,
+  buildCapabilities,
+  type ProfileDetail,
+  type RuntimeAssetsResult,
+} from '../../shared'
 import { dispatchAction, LOCAL_ALIASES, REAL_ACTIONS, type ActionContext } from '../src/actions'
 import {
   LOCAL_AUDITED_CAPABILITIES,
   MuseDependentError,
+  RUNTIME_BASE_HINT,
+  readLocalRuntimeBase,
+  readRuntimeMedia,
+  type MuseCapabilities,
   type MuseRuntimeProvider,
 } from '../src/adapters/muse'
 import { createStudioContainer } from '../src/core/container'
@@ -384,5 +395,169 @@ describe('Core Studio, Profile, Settings, StateDef, Asset & Activation Workflows
     expect(inspector.inspect(gifHeader, 'gif')).toEqual({ width: 320, height: 240 })
     expect(inspector.inspect(new Uint8Array([1, 2, 3]), 'unknown')).toEqual({ width: null, height: null })
     expect(SETTINGS_FIELDS.length).toBe(33)
+  })
+})
+
+describe('Dynamic Capabilities Projection, Media Reconciliation & Runtime Base Lookup', () => {
+  test('readLocalRuntimeBase follows override -> repo asset -> runtime-media priority and formats accurate hint', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcs-base-'))
+    tempDirs.push(dir)
+
+    // Missing all candidates throws [MUSE_DEPENDENT] with up-to-date hint (no stale copy)
+    expect(RUNTIME_BASE_HINT).not.toContain('只有说明、没有大图')
+    expect(RUNTIME_BASE_HINT).not.toContain('v1-exact.webp')
+    await expect(readLocalRuntimeBase(dir)).rejects.toThrow('server/data/runtime-base.webp')
+    await expect(readLocalRuntimeBase(dir)).rejects.toThrow('server/data/runtime-media/base.webp')
+
+    // Fallback 3: server/data/runtime-media/base.webp
+    mkdirSync(join(dir, 'server/data/runtime-media'), { recursive: true })
+    writeFileSync(join(dir, 'server/data/runtime-media/base.webp'), Buffer.from('media-base'))
+    const fromMedia = await readLocalRuntimeBase(dir)
+    expect(Buffer.from(fromMedia.bytes).toString()).toBe('media-base')
+
+    // Fallback 2: client/src/assets/runtime/base.webp beats runtime-media
+    mkdirSync(join(dir, 'client/src/assets/runtime'), { recursive: true })
+    writeFileSync(join(dir, 'client/src/assets/runtime/base.webp'), Buffer.from('repo-base'))
+    const fromRepo = await readLocalRuntimeBase(dir)
+    expect(Buffer.from(fromRepo.bytes).toString()).toBe('repo-base')
+
+    // Fallback 1: server/data/runtime-base.webp manual override beats all
+    writeFileSync(join(dir, 'server/data/runtime-base.webp'), Buffer.from('override-base'))
+    const fromOverride = await readLocalRuntimeBase(dir)
+    expect(Buffer.from(fromOverride.bytes).toString()).toBe('override-base')
+  })
+
+  test('reconciles repo runtime-media against 5 declared states without mixing base or undeclared aliases', () => {
+    const repoRoot = resolve(import.meta.dir, '../..')
+    const media = readRuntimeMedia(repoRoot, LOCAL_AUDITED_CAPABILITIES)
+    expect(media.baseItem?.stateKey).toBe('base')
+    expect(media.stateItems?.length).toBe(5)
+    expect(media.matchedStates).toEqual(LOCAL_AUDITED_CAPABILITIES.availableStates)
+    expect(media.missingStates).toEqual([])
+    expect(media.unmatchedItems?.map((i) => i.stateKey).sort()).toEqual(['connecting', 'waiting_for_subagents'])
+    // items stays backward-compatible: base + 5 declared states = 6 (no undeclared leakage)
+    expect(media.items.map((i) => i.stateKey)).toEqual(['base', ...LOCAL_AUDITED_CAPABILITIES.availableStates])
+  })
+
+  test('capability shrink (10 -> 5 -> 10), expansion, and mode switch preserve data losslessly', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcs-caps-'))
+    tempDirs.push(dir)
+    mkdirSync(join(dir, 'server/data/runtime-media'), { recursive: true })
+    for (const file of [
+      'base.webp',
+      'idle.mp4',
+      'waking.mp4',
+      'working.mp4',
+      'making_something.mp4',
+      'milestone_level_up.mp4',
+      'sleeping.mp4',
+      'connecting.mp4',
+    ]) {
+      writeFileSync(join(dir, 'server/data/runtime-media', file), Buffer.from(file))
+    }
+
+    let currentCaps: MuseCapabilities = buildCapabilities<MuseCapabilities>({
+      ...LOCAL_AUDITED_CAPABILITIES,
+      mode: 'independent_state',
+      independentStateAssets: true,
+      runtimeStates: [
+        ...LOCAL_AUDITED_CAPABILITIES.runtimeStates,
+        { stateKey: 'sleeping', name: '休眠', kind: '视频变体（系统生成）' },
+      ],
+    })
+
+    const dynamicMuse: MuseRuntimeProvider = {
+      kind: 'local',
+      getCapabilities: () => currentCaps,
+      async generateAsset() {
+        throw new MuseDependentError('unused')
+      },
+      async getRuntimeAssets() {
+        return readRuntimeMedia(dir, currentCaps)
+      },
+      async activateCandidate() {
+        throw new MuseDependentError('unused')
+      },
+      async clearAvatar() {
+        throw new MuseDependentError('unused')
+      },
+      async readRuntimeBase() {
+        return readLocalRuntimeBase(dir)
+      },
+      getHealthWarning: () => 'dynamic test provider',
+    }
+
+    const db = openDb(':memory:')
+    initDb(db)
+    const ctx: ActionContext = { db, projectRoot: dir, assetsDir: join(dir, 'assets'), muse: dynamicMuse }
+    const seeded = (await dispatchAction(ctx, 'seedStudio', {})) as { profileIds: string[] }
+    const profileId = seeded.profileIds[0]!
+
+    // 1. Expanded (6 states, independent_state): synthesized `sleeping` appears & accepts uploads
+    const expandedDetail = (await dispatchAction(ctx, 'getProfileDetail', { id: profileId })) as ProfileDetail
+    const sleepingDef = expandedDetail.stateDefs.find((d) => d.stateKey === 'sleeping')
+    expect(sleepingDef?.effectiveKind).toBe('runtime_active')
+    expect(sleepingDef?.effectiveConfigurable).toBe(true)
+    expect(sleepingDef?.capabilityBacked).toBe(true)
+    // progress.total = 1 base + 6 runtime_active = 7
+    expect(expandedDetail.profile.progress?.total).toBe(7)
+
+    // Upload asset into `working` and into newly declared `sleeping`
+    const upWorking = (await dispatchAction(ctx, 'uploadAsset', {
+      profileId,
+      stateKey: 'working',
+      dataBase64: ONE_PX_PNG_BASE64,
+      mimeType: 'image/png',
+      select: true,
+    })) as { asset: { id: string } }
+    const upSleeping = (await dispatchAction(ctx, 'uploadAsset', {
+      profileId,
+      stateKey: 'sleeping',
+      dataBase64: ONE_PX_PNG_BASE64,
+      mimeType: 'image/png',
+      select: true,
+    })) as { asset: { id: string } }
+
+    // 2. Shrink capabilities down to only 2 states (`idle`, `waking`) and switch back to shared_base
+    currentCaps = buildCapabilities<MuseCapabilities>({
+      ...LOCAL_AUDITED_CAPABILITIES,
+      mode: 'shared_base',
+      independentStateAssets: false,
+      runtimeStates: LOCAL_AUDITED_CAPABILITIES.runtimeStates.slice(0, 2),
+    })
+
+    const shrunkDetail = (await dispatchAction(ctx, 'getProfileDetail', { id: profileId })) as ProfileDetail
+    expect(shrunkDetail.profile.progress?.total).toBe(1) // base only in shared_base
+
+    const retiredWorking = shrunkDetail.stateDefs.find((d) => d.stateKey === 'working')
+    const retiredSleeping = shrunkDetail.stateDefs.find((d) => d.stateKey === 'sleeping')
+    expect(retiredWorking?.effectiveKind).toBe('runtime_retired')
+    expect(retiredWorking?.effectiveConfigurable).toBe(false)
+    expect(retiredSleeping?.effectiveKind).toBe('runtime_retired')
+
+    // Saved local assets in retired slots remain 100% intact!
+    expect(shrunkDetail.slots.find((s) => s.stateKey === 'working')?.selectedAssetId).toBe(upWorking.asset.id)
+    expect(shrunkDetail.slots.find((s) => s.stateKey === 'sleeping')?.selectedAssetId).toBe(upSleeping.asset.id)
+
+    // Disk media for removed states moves cleanly into unmatchedItems without leaking into stateItems
+    const shrunkMedia = (await dispatchAction(ctx, 'getRuntimeAssets', {})) as RuntimeAssetsResult
+    expect(shrunkMedia.matchedStates).toEqual(['idle', 'waking'])
+    expect(shrunkMedia.stateItems?.length).toBe(2)
+    expect(shrunkMedia.unmatchedItems?.map((i) => i.stateKey)).toContain('working')
+    expect(shrunkMedia.unmatchedItems?.map((i) => i.stateKey)).toContain('sleeping')
+    expect(shrunkMedia.unmatchedItems?.map((i) => i.stateKey)).toContain('connecting')
+
+    // 3. Re-expand capabilities back -> retired states seamlessly reactivate with saved assets
+    currentCaps = buildCapabilities<MuseCapabilities>({
+      ...LOCAL_AUDITED_CAPABILITIES,
+      runtimeStates: [
+        ...LOCAL_AUDITED_CAPABILITIES.runtimeStates,
+        { stateKey: 'sleeping', name: '休眠', kind: '视频变体（系统生成）' },
+      ],
+    })
+    const restoredDetail = (await dispatchAction(ctx, 'getProfileDetail', { id: profileId })) as ProfileDetail
+    expect(restoredDetail.stateDefs.find((d) => d.stateKey === 'working')?.effectiveKind).toBe('runtime_active')
+    expect(restoredDetail.stateDefs.find((d) => d.stateKey === 'sleeping')?.effectiveKind).toBe('runtime_active')
+    expect(restoredDetail.slots.find((s) => s.stateKey === 'sleeping')?.selectedAssetId).toBe(upSleeping.asset.id)
   })
 })

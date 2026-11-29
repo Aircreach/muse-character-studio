@@ -85,10 +85,10 @@ export function createStudioContainer(options: StudioContainerOptions): StudioCo
   const inspector = options.inspector ?? createDefaultMediaInspector()
   const codecs = options.codecs ?? new ProfileCodecRegistry()
 
-  const profiles = new ProfileService(repos, storage, codecs)
+  const profiles = new ProfileService(repos, storage, codecs, getMuse)
   const studio = new StudioService(options.db, repos, profiles, getMuse)
   const settings = new SettingsService(repos, profiles)
-  const stateDefs = new StateDefService(repos)
+  const stateDefs = new StateDefService(repos, getMuse)
   const assets = new AssetService(repos, storage, inspector, profiles, stateDefs, getMuse)
   const generation = new GenerationService(repos, storage, inspector, profiles, stateDefs, assets, getMuse)
   const activations = new ActivationService(repos, profiles, assets, getMuse)

@@ -26,17 +26,25 @@ export interface Asset {
   note?: string | null
 }
 
+export type EffectiveStateKind = 'base' | 'runtime_active' | 'runtime_retired' | 'studio_concept'
+
 export interface StateDefinition {
   id: string
   stateKey: string
   name: string
   description: string
   required: boolean
-  /** Only `base` is configurable in shared_base mode. */
+  /** Persisted configurability flag (only `base` is true in shared_base seed). */
   configurable: boolean
   /** Runtime-only states (idle/waking/…) have a runtimeStateKey; the rest are null. */
   runtimeStateKey: string | null
   sortOrder: number
+  /** Dynamically projected role against current Capabilities. */
+  effectiveKind?: EffectiveStateKind
+  /** Dynamically projected configurability against current Capabilities. */
+  effectiveConfigurable?: boolean
+  /** True when dynamically synthesized from Capabilities.runtimeStates without a DB row yet. */
+  capabilityBacked?: boolean
 }
 
 export interface SlotAsset extends Asset {
@@ -174,6 +182,16 @@ export interface RuntimeAssetsResult {
   baseSha256: string | null
   stateFrames: Record<string, string>
   items: RuntimeMediaItem[]
+  /** Dedicated base portrait item, separated from dynamic runtime states. */
+  baseItem?: RuntimeMediaItem | null
+  /** Mounted runtime media items matching current Capabilities.availableStates (in capability order). */
+  stateItems?: RuntimeMediaItem[]
+  /** Media items present on disk but not declared in current Capabilities.availableStates. */
+  unmatchedItems?: RuntimeMediaItem[]
+  /** Declared runtime state keys that currently have mounted media. */
+  matchedStates?: string[]
+  /** Declared runtime state keys that currently lack mounted local media. */
+  missingStates?: string[]
   warning?: string
 }
 

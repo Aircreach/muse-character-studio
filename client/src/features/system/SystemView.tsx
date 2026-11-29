@@ -2,7 +2,10 @@ import {
   RUNTIME_BASE_BYTES,
   RUNTIME_BASE_MD5,
   RUNTIME_BASE_SIZE,
+  getDeclaredRuntimeStates,
+  reconcileRuntimeAssetsResult,
   type Capabilities,
+  type RuntimeAssetsResult,
 } from '../../../../shared'
 import { useCapabilitiesQuery } from '../../core/hooks/useStudioQueries'
 import { UI_PREF_LABELS, useUiPrefs } from '../../core/store/ui-prefs.store'
@@ -19,12 +22,12 @@ import {
 
 export function SystemView({
   studioCapabilities,
-  runtimeCount,
+  runtimeAssets,
   runtimeBase,
   onOpenPrefs,
 }: {
   studioCapabilities?: Capabilities | null
-  runtimeCount: number
+  runtimeAssets?: RuntimeAssetsResult | null
   runtimeBase: RuntimeMediaSource | null
   onOpenPrefs: () => void
 }) {
@@ -38,6 +41,10 @@ export function SystemView({
       ? 'getCapabilities 暂不可达，当前回退展示 getStudio 附带的能力矩阵。'
       : '尚未连接到后端能力接口。'
 
+  const declaredStates = getDeclaredRuntimeStates(caps)
+  const media = reconcileRuntimeAssetsResult(runtimeAssets, caps)
+  const matchedSet = new Set(media.matchedStates)
+
   const capabilityItems = caps
     ? [
         { label: '形象架构模式', value: caps.mode },
@@ -49,8 +56,14 @@ export function SystemView({
         { label: '独立状态素材', value: caps.independentStateAssets ? '支持' : '未启用（自动派生）' },
         { label: '候选 ID 可复用', value: caps.candidateIdReusable ? '是' : '否（一次性凭证）' },
         { label: '候选激活流程', value: caps.candidateActivation ? '支持' : '不支持' },
-        { label: '可用运行时状态', value: `${caps.availableStates.length} 个` },
-        { label: '本地运行时媒体', value: runtimeCount > 0 ? `已挂载 ${runtimeCount} 项` : '未挂载' },
+        {
+          label: '运行时状态覆盖',
+          value: `${media.matchedStates.length} / ${declaredStates.length} 已挂载`,
+        },
+        {
+          label: '运行时基准原图',
+          value: media.baseItem ? '已挂载' : '未挂载',
+        },
       ]
     : []
 
@@ -138,6 +151,30 @@ export function SystemView({
                 </div>
               ))}
             </div>
+            {declaredStates.length > 0 ? (
+              <div className="cap-reconcile">
+                <span className="cap-label">声明运行时状态明细（按能力矩阵顺序）</span>
+                <div className="cluster" style={{ gap: 8 }}>
+                  {declaredStates.map((state) => {
+                    const mounted = matchedSet.has(state.stateKey)
+                    return (
+                      <Badge key={state.stateKey} tone={mounted ? 'good' : 'neutral'}>
+                        {state.name} ({state.stateKey}) · {mounted ? '已挂载' : '缺媒体'}
+                      </Badge>
+                    )
+                  })}
+                </div>
+                {media.unmatchedItems.length > 0 ? (
+                  <p className="meta">
+                    本地媒体目录中另有 {media.unmatchedItems.length} 项未在当前能力矩阵声明的额外媒体（不进入展厅与画廊状态流）：
+                    <span className="mono">
+                      {' '}
+                      {media.unmatchedItems.map((item) => item.stateKey).join('、')}
+                    </span>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {caps.notes && caps.notes.length > 0 ? (
               <ul className="notes-list">
                 {caps.notes.map((note, idx) => (

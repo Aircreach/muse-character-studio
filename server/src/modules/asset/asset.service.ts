@@ -49,7 +49,7 @@ export class AssetService {
   }
 
   linkToSlot(profileId: string, stateKey: string, assetId: string, select: boolean): StateSlot {
-    this.stateDefs.requireByKey(stateKey)
+    this.stateDefs.ensureUsableByKey(stateKey)
     this.repos.uow.transaction(() => {
       this.repos.slots.upsertLink(profileId, stateKey, assetId, select, uuidv7(), nowIso())
     })
@@ -73,7 +73,7 @@ export class AssetService {
     if (input.select && !input.stateKey) {
       throw new ActionError('uploadAsset：select=true 时必须指定 stateKey')
     }
-    if (input.stateKey) this.stateDefs.requireByKey(input.stateKey)
+    if (input.stateKey) this.stateDefs.ensureUsableByKey(input.stateKey)
     if (!/^[A-Za-z0-9+/=\r\n]+$/.test(input.dataBase64)) {
       throw new ActionError('uploadAsset：dataBase64 不是合法的 base64')
     }

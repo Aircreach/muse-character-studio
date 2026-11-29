@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Capabilities, StateDefinition, StateSlot, StudioBackdrop } from '../../../../../shared'
+import {
+  getEffectiveStateKind,
+  isStateEffectiveConfigurable,
+  type Capabilities,
+  type GroupedStateDefs,
+  type StateDefinition,
+  type StateSlot,
+  type StudioBackdrop,
+} from '../../../../../shared'
 import { useTheme } from '../../../core/store/theme.store'
 import {
   BackdropSwitcher,
@@ -35,7 +43,7 @@ export function GalleryChapter({
   onGoGenerate,
 }: {
   profileId: string
-  orderedDefs: { base: StateDefinition[]; runtime: StateDefinition[]; concept: StateDefinition[]; all: StateDefinition[] }
+  orderedDefs: GroupedStateDefs
   slots: StateSlot[]
   runtimeMedia: Map<string, RuntimeMediaSource>
   capabilities: Capabilities | null
@@ -51,7 +59,7 @@ export function GalleryChapter({
   onGoGenerate: () => void
 }) {
   const { dark } = useTheme()
-  const [selectedStateKey, setSelectedStateKey] = useState<string>('idle')
+  const [selectedStateKey, setSelectedStateKey] = useState<string>('')
   const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next')
   const [backdrop, setBackdrop] = useState<StudioBackdrop>(() => (dark ? 'black' : 'white'))
   const [splitCompare, setSplitCompare] = useState(false)
@@ -66,7 +74,7 @@ export function GalleryChapter({
   }, [dark])
 
   useEffect(() => {
-    setSelectedStateKey('idle')
+    setSelectedStateKey('')
     setSplitCompare(false)
   }, [profileId])
 
@@ -101,12 +109,16 @@ export function GalleryChapter({
     setSelectedStateKey(stateKey)
   }, [])
 
+  const defaultDef = orderedDefs.runtime[0] ?? orderedDefs.all[0]
+  const activeDef = orderedDefs.all.find((def) => def.stateKey === selectedStateKey) ?? defaultDef
+  const effectiveSelectedKey = activeDef?.stateKey ?? ''
+
   useLoupeNavigation({
     enabled: galleryMode === 'loupe',
     suspended: navSuspended,
     splitCompare,
     defs: orderedDefs.all,
-    selectedStateKey,
+    selectedStateKey: effectiveSelectedKey,
     carouselRef,
     filmDeckRef,
     filmstripRef,
@@ -116,30 +128,48 @@ export function GalleryChapter({
 
   const resolveStateSource = (def: StateDefinition | null | undefined): RuntimeMediaSource | null => {
     if (!def) return null
-    const isCfg = Boolean(def.configurable) || def.stateKey === 'base'
-    if (isCfg) {
-      const slot = slots.find((s) => s.stateKey === def.stateKey)
-      const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
-      return sel ? sourceFromAsset(sel) : null
+    const kind = getEffectiveStateKind(def)
+    const isCfg = isStateEffectiveConfigurable(def)
+    const slot = slots.find((s) => s.stateKey === def.stateKey)
+    const sel = slot?.assets.find((a) => a.isSelected) ?? slot?.assets[0]
+    const rt = kind === 'runtime_active' && def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+
+    if (kind === 'base') return sel ? sourceFromAsset(sel) : null
+    if (kind === 'runtime_active') {
+      if (isCfg) return sel ? sourceFromAsset(sel) : rt
+      return rt
     }
-    return def.runtimeStateKey ? runtimeMedia.get(def.runtimeStateKey) ?? null : null
+    return sel ? sourceFromAsset(sel) : null
   }
 
-  const activeDef = orderedDefs.all.find((def) => def.stateKey === selectedStateKey) ?? orderedDefs.all[0]
   const activeIdx = activeDef ? orderedDefs.all.findIndex((def) => def.stateKey === activeDef.stateKey) : 0
   const prevDef = activeIdx > 0 ? orderedDefs.all[activeIdx - 1] : null
   const nextDef = activeIdx < orderedDefs.all.length - 1 ? orderedDefs.all[activeIdx + 1] : null
   const activeSlot = slots.find((s) => s.stateKey === activeDef?.stateKey)
   const activeSlotSelected = activeSlot?.assets.find((a) => a.isSelected) ?? activeSlot?.assets[0]
-  const activeIsConfigurable = Boolean(activeDef?.configurable) || activeDef?.stateKey === 'base'
-  const activeRuntimeSource = activeDef?.runtimeStateKey ? runtimeMedia.get(activeDef.runtimeStateKey) ?? null : null
+  const activeKind = activeDef ? getEffectiveStateKind(activeDef) : 'base'
+  const activeIsBase = activeKind === 'base'
+  const activeIsConfigurable = activeDef ? isStateEffectiveConfigurable(activeDef) : false
+  const activeRuntimeSource =
+    activeKind === 'runtime_active' && activeDef?.runtimeStateKey
+      ? runtimeMedia.get(activeDef.runtimeStateKey) ?? null
+      : null
   const activeLoupeSource = resolveStateSource(activeDef)
 
-  const activeEmpty = activeIsConfigurable
-    ? { title: '尚未配置基础形象', note: '上传图片/视频，或一键导入内置运行时原图。', icon: 'image' as const }
-    : activeDef?.runtimeStateKey
-      ? { title: '暂无运行时画面', note: '将真实媒体放入 server/data/runtime-media/ 后自动展示。', icon: 'film' as const }
-      : { title: '非独立运行时槽位', note: '由 Muse 内部动画派生，无独立媒体文件。', icon: 'layers' as const }
+  const activeEmpty =
+    activeKind === 'base'
+      ? { title: '尚未配置基础形象', note: '上传图片/视频，或一键导入内置运行时原图。', icon: 'image' as const }
+      : activeKind === 'runtime_active'
+        ? activeIsConfigurable
+          ? { title: '尚未配置该状态素材', note: '当前为独立状态模式，可为此状态上传或生成专属素材。', icon: 'image' as const }
+          : { title: '暂无运行时画面', note: '将真实媒体放入 server/data/runtime-media/ 后自动展示。', icon: 'film' as const }
+        : activeKind === 'runtime_retired'
+          ? {
+              title: '当前运行时已停用',
+              note: '该状态已从当前能力矩阵移出；历史本地素材已无损保留，能力恢复后自动重新启用。',
+              icon: 'layers' as const,
+            }
+          : { title: '非独立运行时槽位', note: '由 Muse 内部动画派生，无独立媒体文件。', icon: 'layers' as const }
 
   return (
     <div key={galleryMode} className="gallery-mode-stage" data-mode={galleryMode}>
@@ -157,7 +187,7 @@ export function GalleryChapter({
             />
 
             <div className="loupe-bar-right">
-              {!activeIsConfigurable ? (
+              {!activeIsBase ? (
                 <Button
                   variant={splitCompare ? 'accent' : 'outline'}
                   size="sm"
@@ -191,7 +221,7 @@ export function GalleryChapter({
             activeDef={activeDef}
             activeIdx={activeIdx}
             totalCount={orderedDefs.all.length}
-            activeIsConfigurable={activeIsConfigurable}
+            allowCompare={!activeIsBase}
             activeLoupeSource={activeLoupeSource}
             activeLocalSource={activeSlotSelected ? sourceFromAsset(activeSlotSelected) : null}
             activeRuntimeSource={activeRuntimeSource}

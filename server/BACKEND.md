@@ -44,7 +44,7 @@
 - `getProfileDetail`：`{ profile, settings, settingsText, stateDefs, slots, assets, candidates, references, jobs, activations, isActive }`；slots 每卡 10 个，初始 assets 为空、selectedAssetId 为 null。
 - `exportProfile`：`{ json }`，json 内含 format、exportedAt、profile、settings、settingsText、stateDefinitions、gallery、assets、note（“素材文件字节未包含在此导出中”）。
 - `activateProfile` 返回 `{ activation, activeProfileId }`，activation.snapshotJson 含 `mode/baseAssetId/baseAssetSha256/stateSelections/settingsText`，providerStatus 为 `local_record`。
-- `getCapabilities` 返回的能力矩阵见 `server/src/actions.ts` 的 `CAPABILITIES` 常量，与线上实测逐字一致（含 darkModeVariants、notes、runtimeAvatar、runtimeStates）。
+- `getCapabilities` 返回的能力矩阵由 `server/src/adapters/muse/local-provider.ts` 的 `LOCAL_AUDITED_CAPABILITIES` 构造（`availableStates` 从 `runtimeStates` 自动派生，`server/src/actions.ts` 保留 `CAPABILITIES` 兼容导出），与线上实测一致（含 darkModeVariants、notes、runtimeAvatar、runtimeStates）。
 
 ## 二、Muse 依赖功能警告表
 
@@ -54,9 +54,9 @@
 | 功能 | 本地表现 | 为什么 | 替代做法 |
 | --- | --- | --- | --- |
 | 生成图片 generateAsset | 报错 `[MUSE_DEPENDENT]`，不产生假图；失败会记一条 status=error 的任务，可在生成中心看到 | 需要 Muse 的 generate_media，本地调不到 | 在线上工作室生成候选；或用 uploadAsset 上传真实图片 |
-| 读取 Muse 运行时形象 getRuntimeAssets | `server/data/runtime-media/` 有真实媒体时返回真实清单 `{ baseImageUrl, baseSha256, stateFrames, items[] }`（每项 `{ stateKey, kind: 'video'\|'image', url, posterUrl, darkUrl, label }`）；没有时返回 `{ baseImageUrl: null, baseSha256: null, stateFrames: {}, items: [], warning }`，不编造运行时帧 | 本地够不到 Muse 运行时；仓库自带完整示例（19 个文件，见下节），克隆后直接可用 | 看线上工作室 getCapabilities 的 runtimeAvatar（MD5 `2fb6bdc0c46ff85bdc77bc6285d26d9d`）；或把 `~/workspace/avatars/` 里的真实视频/帧按命名约定复制到 `server/data/runtime-media/` |
+| 读取 Muse 运行时形象 getRuntimeAssets | `server/data/runtime-media/` 有真实媒体时按当前能力矩阵对账返回 `{ baseImageUrl, baseSha256, stateFrames, items[], baseItem, stateItems[], unmatchedItems[], matchedStates[], missingStates[] }`；`base` 单独作为基准原图，未在能力矩阵声明的额外文件（如 `connecting` / `waiting_for_subagents`）归入 `unmatchedItems` 而不混入主状态流；没有文件时返回空 + warning，不编造运行时帧 | 本地够不到 Muse 运行时；仓库自带完整示例（19 个文件，见下节），克隆后直接可用 | 看线上工作室 getCapabilities 的 runtimeAvatar（MD5 `2fb6bdc0c46ff85bdc77bc6285d26d9d`）；或把真实视频/帧按命名约定复制到 `server/data/runtime-media/` |
 | 清除 Muse 头像 clearAvatar | 报错 `[MUSE_DEPENDENT]`，本地资产不受影响 | 需要访问 Muse 运行时头像 | 在 Muse 本人处清除头像 |
-| 一键导入运行时原图 importRuntimeBase | 本地没有 base.webp 时报错 `[MUSE_DEPENDENT]`，并提示已知副本位置 | 仓库自带一份示例 base.webp（`client/src/assets/runtime/base.webp`），开箱即用 | 把原图复制到 `server/data/runtime-base.webp` 后重试（备用）；或在线上工作室用系统页导入。已验证：放图后导入成功，1600×1600、SHA-256 与原文件一致，第二次调用返回同一素材（alreadyPresent） |
+| 一键导入运行时原图 importRuntimeBase | 按顺序查找 `server/data/runtime-base.webp`（手动覆盖）→ `client/src/assets/runtime/base.webp`（仓库内置）→ `server/data/runtime-media/base.webp`（运行时媒体目录），均缺失时报错 `[MUSE_DEPENDENT]` 并列出已查找路径 | 仓库自带示例原图，克隆后开箱即用 | 从仓库恢复内置 `base.webp` 或将自定义原图放到 `server/data/runtime-base.webp` 后重试 |
 
 其他说明：
 - `setCover` 只是展示用封面，不是 Muse 头像；`activateProfile` 只写本地记录。
@@ -80,9 +80,9 @@
 | `base.webp` | 基础形象原图（v1，MD5 `2fb6bdc0c46ff85bdc77bc6285d26d9d`）；兼各视频无帧时的 `poster` |
 | `base-dark.webp` | 深色基础图 |
 
-当前头像的真实文件已从 `~/workspace/avatars/` 复制到该目录：7 个状态的 MP4
-（connecting、idle、making_something、milestone_level_up、waiting_for_subagents、
-waking、working；connecting/idle 共用一个文件，working/waiting_for_subagents 共用一个文件）、
+当前头像的真实文件已复制到该目录：7 个状态的 MP4
+（connecting、idle、waiting_for_subagents 三者共用同一文件，以及 waking、working、
+making_something、milestone_level_up）、
 5 张静态帧（idle、making_something、milestone_level_up、waking、working）、深色版视频 5 个、
 深色基础图 1 张。listening / thinking / speaking / error 不是 Muse 独立槽位，本来就没有画面。
 目录不存在或没有可识别文件时，`getRuntimeAssets` 返回空 + warning；画廊对应卡片显示

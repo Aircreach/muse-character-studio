@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MEDIA_ACCEPT_ATTR, SETTINGS_FIELDS, type Asset, type Capabilities } from '../../../../shared'
+import {
+  MEDIA_ACCEPT_ATTR,
+  SETTINGS_FIELDS,
+  groupStateDefinitions,
+  projectStateDefinitions,
+  type Asset,
+  type Capabilities,
+  type GroupedStateDefs,
+} from '../../../../shared'
 import { useScrollProgress } from '../../core/hooks/useScrollProgress'
 import { useProfileDetail, useRuntimeMediaMap } from '../../core/hooks/useStudioQueries'
 import {
@@ -56,7 +64,7 @@ export function Workspace({
   const ringTextRef = useRef<HTMLSpanElement>(null)
 
   const detail = useProfileDetail(profileId)
-  const { runtimeMap, runtimeBase } = useRuntimeMediaMap()
+  const { runtimeMap, runtimeBase } = useRuntimeMediaMap(capabilities)
 
   const mutations = useWorkspaceMutations({
     profileId,
@@ -91,17 +99,15 @@ export function Workspace({
 
   const d = detail.data
 
-  const orderedDefs = useMemo(() => {
-    if (!d) return { base: [], runtime: [], concept: [], all: [] }
-    const base = d.stateDefs.filter((def) => def.configurable || def.stateKey === 'base')
-    const runtime = d.stateDefs.filter(
-      (def) => !def.configurable && def.stateKey !== 'base' && Boolean(def.runtimeStateKey),
-    )
-    const concept = d.stateDefs.filter(
-      (def) => !def.configurable && def.stateKey !== 'base' && !def.runtimeStateKey,
-    )
-    return { base, runtime, concept, all: [...base, ...runtime, ...concept] }
-  }, [d])
+  const projectedDefs = useMemo(
+    () => (d ? projectStateDefinitions(d.stateDefs, capabilities) : []),
+    [capabilities, d],
+  )
+
+  const orderedDefs = useMemo<GroupedStateDefs>(
+    () => groupStateDefinitions(projectedDefs),
+    [projectedDefs],
+  )
 
   const settingsFilledCount = useMemo(() => {
     if (!d?.settings) return 0
@@ -213,7 +219,7 @@ export function Workspace({
           {tab === 'generate' ? (
             <GeneratePanel
               profileId={profileId}
-              stateDefs={d.stateDefs}
+              stateDefs={projectedDefs}
               candidates={d.candidates}
               generating={mutations.generate.isPending}
               onGenerate={(stateKey, stateBrief, extra) =>

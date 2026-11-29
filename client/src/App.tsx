@@ -21,7 +21,8 @@ export default function App() {
   const [prefsOpen, setPrefsOpen] = useState(false)
 
   const studio = useStudioOverview()
-  const { query: runtimeAssets, runtimeMap, runtimeCount, runtimeBase } = useRuntimeMediaMap()
+  const studioCapabilities = studio.data?.capabilities ?? null
+  const { query: runtimeAssets, runtimeMap, runtimeBase } = useRuntimeMediaMap(studioCapabilities)
 
   const seed = useMutation({
     mutationFn: () => api.seedStudio({}),
@@ -76,6 +77,7 @@ export default function App() {
         <ExhibitionHome
           profiles={allProfiles}
           activeProfileId={studio.data?.activeProfileId ?? null}
+          capabilities={studioCapabilities}
           runtimeMap={runtimeMap}
           loading={studio.isLoading}
           error={studio.isError}
@@ -86,15 +88,15 @@ export default function App() {
       ) : view.kind === 'workspace' ? (
         <Workspace
           profileId={view.id}
-          capabilities={studio.data?.capabilities ?? null}
+          capabilities={studioCapabilities}
           onBack={() => setView({ kind: 'library' })}
           onOpenProfile={(id) => setView({ kind: 'workspace', id })}
           onToast={push}
         />
       ) : view.kind === 'system' ? (
         <SystemView
-          studioCapabilities={studio.data?.capabilities ?? null}
-          runtimeCount={runtimeCount}
+          studioCapabilities={studioCapabilities}
+          runtimeAssets={runtimeAssets.data ?? null}
           runtimeBase={runtimeBase}
           onOpenPrefs={() => setPrefsOpen(true)}
         />

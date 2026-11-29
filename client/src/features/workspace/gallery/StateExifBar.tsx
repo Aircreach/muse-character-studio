@@ -1,4 +1,10 @@
-import type { Capabilities, SlotAsset, StateDefinition, StateSlot } from '../../../../../shared'
+import {
+  getEffectiveStateKind,
+  type Capabilities,
+  type SlotAsset,
+  type StateDefinition,
+  type StateSlot,
+} from '../../../../../shared'
 import { Badge, Button, Icon, RuntimeMedia, sourceFromAsset, type RuntimeMediaSource } from '../../../ui'
 
 export function StateExifBar({
@@ -28,14 +34,23 @@ export function StateExifBar({
   onImportBase: () => void
   onGoGenerate: () => void
 }) {
+  const kind = getEffectiveStateKind(def)
+  const hasLocalAssets = (slot?.assets.length ?? 0) > 0
+
   return (
     <div className="state-exif-bar">
       <div className="stack-sm">
         <div className="cluster">
-          {isConfigurable ? (
+          {kind === 'base' ? (
             <Badge tone="accent">基础形象</Badge>
-          ) : def.runtimeStateKey ? (
-            <Badge tone="good">动态状态</Badge>
+          ) : kind === 'runtime_active' ? (
+            <Badge tone={isConfigurable ? 'accent' : 'good'}>
+              {isConfigurable ? '动态状态 · 可配置' : '动态状态'}
+            </Badge>
+          ) : kind === 'runtime_retired' ? (
+            <Badge tone={hasLocalAssets ? 'warn' : 'neutral'}>
+              {hasLocalAssets ? '运行时已停用 · 保留本地素材' : '当前运行时未启用'}
+            </Badge>
           ) : (
             <Badge>扩展状态</Badge>
           )}
@@ -46,7 +61,7 @@ export function StateExifBar({
         <h2 className="panel-title">{def.name}</h2>
         <p className="prose">{def.description}</p>
 
-        {isConfigurable && slot && slot.assets.length > 1 ? (
+        {(isConfigurable || hasLocalAssets) && slot && slot.assets.length > 1 ? (
           <div className="stack-sm" style={{ marginTop: 6 }}>
             <span className="meta">切换此槽位已选素材</span>
             <div className="thumb-strip">
@@ -104,6 +119,10 @@ export function StateExifBar({
               </Button>
             ) : null}
           </div>
+        ) : kind === 'runtime_retired' ? (
+          <p className="meta" style={{ marginTop: 6 }}>
+            该状态已从当前能力矩阵中移出，不参与当前运行时同步；已保存的本地素材无损保留，能力矩阵恢复后将自动重新启用。
+          </p>
         ) : (
           <p className="meta" style={{ marginTop: 6 }}>
             此状态由 Muse 运行时自动驱动或派生，只读展示。支持鼠标滚轮、键盘 ← / → 或点击堆叠图快速切换，点击画面开启光学灯箱。

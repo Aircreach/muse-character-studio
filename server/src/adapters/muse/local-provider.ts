@@ -8,11 +8,21 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { RuntimeAssetsResult, RuntimeMediaItem } from '../../../../shared'
+import {
+  AUDITED_CAPABILITIES,
+  AUDITED_RUNTIME_STATES,
+  buildCapabilities,
+  getDeclaredStateKeys,
+  reconcileRuntimeMedia,
+  type Capabilities,
+  type RuntimeAssetsResult,
+  type RuntimeMediaItem,
+} from '../../../../shared'
 import {
   MuseDependentError,
-  RUNTIME_BASE_HINT,
+  RUNTIME_BASE_CANDIDATE_PATHS,
   RUNTIME_BASE_MD5,
+  formatRuntimeBaseHint,
   type MuseActivationSnapshot,
   type MuseCapabilities,
   type MuseGenerateInput,
@@ -22,17 +32,9 @@ import {
   type RuntimeBaseFile,
 } from './provider'
 
-/** 2026-11-26 线上 getCapabilities 实测原样能力矩阵（唯一事实来源）。 */
-export const LOCAL_AUDITED_CAPABILITIES: MuseCapabilities = {
-  mode: 'shared_base',
-  avatarSupported: true,
-  candidateActivation: true,
-  staticImage: true,
-  videoVariants: true,
-  independentStateAssets: false,
-  sharedBaseAvatar: true,
-  candidateIdReusable: false,
-  availableStates: ['idle', 'waking', 'working', 'making_something', 'milestone_level_up'],
+/** 2026-11-26 线上 getCapabilities 实测原样能力矩阵（唯一事实来源；availableStates 由 runtimeStates 自动派生）。 */
+export const LOCAL_AUDITED_CAPABILITIES: MuseCapabilities = buildCapabilities<MuseCapabilities>({
+  ...AUDITED_CAPABILITIES,
   darkModeVariants: true,
   notes: [
     'Muse 头像候选 ID 为一次性凭证：任一候选被激活后，同批全部候选（含已激活者）立即失效，无法靠保存候选 ID 切换版本。',
@@ -48,23 +50,23 @@ export const LOCAL_AUDITED_CAPABILITIES: MuseCapabilities = {
     sourcePath: 'workspace/avatars/avatar-1795685697554236405-6.webp',
     note: '经文件互换恢复的黑岩射手 v1 原图，MD5 与原始激活文件一致。本页展示的运行时状态帧为该形象的真实系统生成素材，只读。',
   },
-  runtimeStates: [
-    { stateKey: 'idle', name: '待机', kind: '静态帧 + 视频变体（系统生成）' },
-    { stateKey: 'waking', name: '唤醒', kind: '静态帧 + 视频变体（系统生成）' },
-    { stateKey: 'working', name: '工作中', kind: '静态帧 + 视频变体（系统生成）' },
-    { stateKey: 'making_something', name: '制作中', kind: '静态帧 + 视频变体（系统生成）' },
-    { stateKey: 'milestone_level_up', name: '里程碑', kind: '静态帧 + 视频变体（系统生成）' },
-  ],
-}
+  runtimeStates: AUDITED_RUNTIME_STATES,
+})
 
 const RUNTIME_MEDIA_RE = /^([a-z][a-z0-9_]*)(-dark)?\.(mp4|webm|webp|png|jpe?g|gif)$/
 
-export function runtimeAssetsUnavailable(): RuntimeAssetsResult {
+export function runtimeAssetsUnavailable(capabilities?: Capabilities): RuntimeAssetsResult {
+  const missingStates = capabilities ? getDeclaredStateKeys(capabilities) : []
   return {
     baseImageUrl: null,
     baseSha256: null,
     stateFrames: {},
     items: [],
+    baseItem: null,
+    stateItems: [],
+    unmatchedItems: [],
+    matchedStates: [],
+    missingStates,
     warning:
       '本地后端无法访问 Muse 运行时：没有运行时原图 URL、没有 SHA-256、没有运行时状态帧。' +
       '线上工作室里 getCapabilities 返回的 runtimeAvatar（MD5 2fb6bdc0c46ff85bdc77bc6285d26d9d）才是真实值；' +
@@ -72,16 +74,19 @@ export function runtimeAssetsUnavailable(): RuntimeAssetsResult {
   }
 }
 
-export function readRuntimeMedia(projectRoot: string): RuntimeAssetsResult {
+export function readRuntimeMedia(
+  projectRoot: string,
+  capabilities: Capabilities = LOCAL_AUDITED_CAPABILITIES,
+): RuntimeAssetsResult {
   const dir = join(projectRoot, 'server/data/runtime-media')
-  if (!existsSync(dir)) return runtimeAssetsUnavailable()
+  if (!existsSync(dir)) return runtimeAssetsUnavailable(capabilities)
   let names: string[]
   try {
     names = readdirSync(dir).filter((n) => RUNTIME_MEDIA_RE.test(n)).sort()
   } catch {
-    return runtimeAssetsUnavailable()
+    return runtimeAssetsUnavailable(capabilities)
   }
-  if (names.length === 0) return runtimeAssetsUnavailable()
+  if (names.length === 0) return runtimeAssetsUnavailable(capabilities)
 
   type Found = { video?: string; videoDark?: string; image?: string; imageDark?: string }
   const found = new Map<string, Found>()
@@ -112,14 +117,12 @@ export function readRuntimeMedia(projectRoot: string): RuntimeAssetsResult {
     }
   }
 
-  const stateFrames: Record<string, string> = {}
-  const items: RuntimeMediaItem[] = []
+  const rawItems: RuntimeMediaItem[] = []
   for (const stateKey of [...found.keys()].sort()) {
     const f = found.get(stateKey)!
-    if (f.image) stateFrames[stateKey] = urlFor(f.image)
     const url = f.video ? urlFor(f.video) : f.image ? urlFor(f.image) : null
     if (!url) continue
-    items.push({
+    rawItems.push({
       stateKey,
       kind: f.video ? 'video' : 'image',
       url,
@@ -134,22 +137,49 @@ export function readRuntimeMedia(projectRoot: string): RuntimeAssetsResult {
     })
   }
 
-  if (items.length === 0) return runtimeAssetsUnavailable()
-  return { baseImageUrl, baseSha256, stateFrames, items }
+  if (rawItems.length === 0) return runtimeAssetsUnavailable(capabilities)
+
+  const reconciled = reconcileRuntimeMedia(rawItems, capabilities)
+  const activeKeys = new Set<string>([
+    ...(reconciled.baseItem ? ['base'] : []),
+    ...reconciled.matchedStates,
+  ])
+  const stateFrames: Record<string, string> = {}
+  for (const stateKey of activeKeys) {
+    const f = found.get(stateKey)
+    if (f?.image) stateFrames[stateKey] = urlFor(f.image)
+  }
+
+  const warning =
+    reconciled.items.length === 0 && reconciled.unmatchedItems.length > 0
+      ? `server/data/runtime-media/ 中存在 ${reconciled.unmatchedItems.length} 项媒体文件，但均未匹配当前能力矩阵声明的状态。`
+      : undefined
+
+  return {
+    baseImageUrl,
+    baseSha256,
+    stateFrames,
+    items: reconciled.items,
+    baseItem: reconciled.baseItem,
+    stateItems: reconciled.stateItems,
+    unmatchedItems: reconciled.unmatchedItems,
+    matchedStates: reconciled.matchedStates,
+    missingStates: reconciled.missingStates,
+    ...(warning ? { warning } : {}),
+  }
 }
 
 export async function readLocalRuntimeBase(projectRoot: string): Promise<RuntimeBaseFile> {
-  const candidates = [
-    join(projectRoot, 'client/src/assets/runtime/base.webp'),
-    join(projectRoot, 'server/data/runtime-base.webp'),
-  ]
-  for (const path of candidates) {
-    if (existsSync(path)) {
-      const bytes = new Uint8Array(await Bun.file(path).arrayBuffer())
-      return { path, bytes }
+  for (const relPath of RUNTIME_BASE_CANDIDATE_PATHS) {
+    const fullPath = join(projectRoot, relPath)
+    if (existsSync(fullPath)) {
+      const bytes = new Uint8Array(await Bun.file(fullPath).arrayBuffer())
+      return { path: fullPath, bytes }
     }
   }
-  throw new MuseDependentError(`importRuntimeBase 无法在本地找到运行时原图。${RUNTIME_BASE_HINT}`)
+  throw new MuseDependentError(
+    `importRuntimeBase 无法在本地找到运行时原图。${formatRuntimeBaseHint(RUNTIME_BASE_CANDIDATE_PATHS)}`,
+  )
 }
 
 export class LocalMuseProvider implements MuseRuntimeProvider {
@@ -172,7 +202,7 @@ export class LocalMuseProvider implements MuseRuntimeProvider {
   }
 
   async getRuntimeAssets(): Promise<RuntimeAssetsResult> {
-    return readRuntimeMedia(this.projectRoot)
+    return readRuntimeMedia(this.projectRoot, this.getCapabilities())
   }
 
   async activateCandidate(_candidateId: string): Promise<MuseSyncResult> {

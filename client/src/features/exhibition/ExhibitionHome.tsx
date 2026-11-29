@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CharacterProfile } from '../../../../shared'
+import { getDeclaredRuntimeStates, type Capabilities, type CharacterProfile } from '../../../../shared'
 import { useProfileDetail } from '../../core/hooks/useStudioQueries'
 import { useTheme } from '../../core/store/theme.store'
 import { useUiPrefs } from '../../core/store/ui-prefs.store'
@@ -19,18 +19,30 @@ import { StageHeadline, type StageStateDescriptor } from './StageHeadline'
 import { StageStateRail } from './StageStateRail'
 import { useStageParallax } from './useStageParallax'
 
-const STAGE_STATES: readonly StageStateDescriptor[] = [
-  { key: 'idle', idx: '01', label: '待机', en: 'Idle' },
-  { key: 'waking', idx: '02', label: '唤醒', en: 'Awakening' },
-  { key: 'working', idx: '03', label: '工作', en: 'In Focus' },
-  { key: 'making_something', idx: '04', label: '制作中', en: 'Crafting' },
-  { key: 'milestone_level_up', idx: '05', label: '里程碑', en: 'Milestone' },
-  { key: 'base_portrait', idx: '06', label: '基准原图', en: 'Reference Plate' },
-]
+const STAGE_EN_LABELS: Record<string, string> = {
+  idle: 'Idle',
+  waking: 'Awakening',
+  working: 'In Focus',
+  making_something: 'Crafting',
+  milestone_level_up: 'Milestone',
+  connecting: 'Connecting',
+  waiting_for_subagents: 'Awaiting Agents',
+}
+
+function formatStateEnLabel(stateKey: string): string {
+  const known = STAGE_EN_LABELS[stateKey]
+  if (known) return known
+  return stateKey
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
 
 export function ExhibitionHome({
   profiles,
   activeProfileId,
+  capabilities,
   runtimeMap,
   loading,
   error,
@@ -40,6 +52,7 @@ export function ExhibitionHome({
 }: {
   profiles: CharacterProfile[]
   activeProfileId: string | null
+  capabilities: Capabilities | null
   runtimeMap: Map<string, RuntimeMediaSource>
   loading: boolean
   error: boolean
@@ -50,7 +63,7 @@ export function ExhibitionHome({
   const { theme, descriptor } = useTheme()
   const { prefs } = useUiPrefs()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [stageState, setStageState] = useState<string>('idle')
+  const [stageState, setStageState] = useState<string>('')
   const [switching, setSwitching] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const stageRef = useRef<HTMLElement>(null)
@@ -75,16 +88,43 @@ export function ExhibitionHome({
 
   const detail = useProfileDetail(featured?.id ?? null)
 
-  const availableStates = useMemo(
-    () => STAGE_STATES.filter((s) => s.key === 'base_portrait' || runtimeMap.has(s.key)),
-    [runtimeMap],
-  )
+  const availableStates = useMemo<StageStateDescriptor[]>(() => {
+    const declared = capabilities
+      ? getDeclaredRuntimeStates(capabilities)
+      : Array.from(runtimeMap.keys())
+          .filter((key) => key !== 'base')
+          .map((stateKey) => ({ stateKey, name: stateKey, kind: '运行时状态' }))
+
+    const mountedRuntime = declared
+      .filter((s) => runtimeMap.has(s.stateKey))
+      .map((s, idx) => ({
+        key: s.stateKey,
+        idx: formatIndex(idx + 1),
+        label: s.name || s.stateKey,
+        en: formatStateEnLabel(s.stateKey),
+      }))
+
+    return [
+      ...mountedRuntime,
+      {
+        key: 'base_portrait',
+        idx: formatIndex(mountedRuntime.length + 1),
+        label: '基准原图',
+        en: 'Reference Plate',
+      },
+    ]
+  }, [capabilities, runtimeMap])
+
+  const effectiveStageState = useMemo(() => {
+    if (stageState && availableStates.some((s) => s.key === stageState)) return stageState
+    return availableStates[0]?.key ?? 'base_portrait'
+  }, [availableStates, stageState])
 
   const runtimeBase = runtimeMap.get('base') ?? null
 
   const stageSource = useMemo(() => {
-    if (stageState !== 'base_portrait') {
-      const live = runtimeMap.get(stageState)
+    if (effectiveStageState !== 'base_portrait') {
+      const live = runtimeMap.get(effectiveStageState)
       if (live) return live
     }
     const baseSelected = detail.data?.slots.find((s) => s.stateKey === 'base')?.assets.find((a) => a.isSelected)
@@ -95,18 +135,18 @@ export function ExhibitionHome({
       return sourceFromCoverUrl(featured.coverUrl, `${featured.name} 主视觉`, runtimeBase)
     }
     return sourceFromCoverUrl('/assets/runtime/base.webp', `${featured?.name ?? 'Muse'} 主视觉`, runtimeBase)
-  }, [detail.data, featured, runtimeBase, runtimeMap, stageState])
+  }, [detail.data, effectiveStageState, featured, runtimeBase, runtimeMap])
 
   const handleStateSwitch = useCallback(
     (nextKey: string) => {
-      if (nextKey === stageState) return
+      if (nextKey === effectiveStageState) return
       setSwitching(true)
       window.setTimeout(() => {
         setStageState(nextKey)
         setSwitching(false)
       }, 125)
     },
-    [stageState],
+    [effectiveStageState],
   )
 
   useStageParallax({ stageRef, telemetryRef, resetKey: featured?.id })
@@ -116,7 +156,7 @@ export function ExhibitionHome({
 
     const stepState = (dir: 1 | -1) => {
       if (availableStates.length <= 1) return
-      const idx = availableStates.findIndex((s) => s.key === stageState)
+      const idx = availableStates.findIndex((s) => s.key === effectiveStageState)
       const next = availableStates[(idx + dir + availableStates.length) % availableStates.length]
       if (next) handleStateSwitch(next.key)
     }
@@ -169,7 +209,7 @@ export function ExhibitionHome({
       window.removeEventListener('keydown', onKeyDown)
       stageEl?.removeEventListener('wheel', onWheel)
     }
-  }, [availableStates, featured, handleStateSwitch, lightboxOpen, stageState, visibleProfiles])
+  }, [availableStates, effectiveStageState, featured, handleStateSwitch, lightboxOpen, visibleProfiles])
 
   if (loading) return <LoadingNote>正在开启展厅…</LoadingNote>
 
@@ -199,7 +239,7 @@ export function ExhibitionHome({
   }
 
   const isActive = featured.id === activeProfileId
-  const currentStage = availableStates.find((s) => s.key === stageState) ?? availableStates[0]
+  const currentStage = availableStates.find((s) => s.key === effectiveStageState) ?? availableStates[0]
   const ghostLabel = descriptor.ghostLabel ?? featured.name
 
   return (
@@ -241,7 +281,7 @@ export function ExhibitionHome({
         onOpenLibrary={onOpenLibrary}
       />
 
-      <StageStateRail states={availableStates} activeKey={stageState} onSelect={handleStateSwitch} />
+      <StageStateRail states={availableStates} activeKey={effectiveStageState} onSelect={handleStateSwitch} />
 
       <div className="exhibit-bottom">
         <div className="persona-strip" role="group" aria-label="切换展厅陈列角色">

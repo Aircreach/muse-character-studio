@@ -2,10 +2,13 @@
 
 import {
   EMPTY_SETTINGS,
+  isStateEffectiveConfigurable,
+  projectStateDefinitions,
   type CharacterProfile,
   type ProfileDetail,
   type SettingsField,
 } from '../../../../shared'
+import type { MuseRuntimeProvider } from '../../adapters/muse'
 import { nowIso, uuidv7 } from '../../core/crypto'
 import { ConflictError, NotFoundError } from '../../core/errors'
 import type { AssetStoragePort } from '../../domain/ports/asset-storage'
@@ -19,6 +22,7 @@ export class ProfileService {
     private readonly repos: StudioRepositories,
     private readonly storage: AssetStoragePort,
     private readonly codecs: ProfileCodecRegistry,
+    private readonly getMuse: () => MuseRuntimeProvider,
   ) {}
 
   requireRecord(id: string): ProfileRecord {
@@ -29,8 +33,8 @@ export class ProfileService {
 
   toDomain(record: ProfileRecord): CharacterProfile {
     const assetCount = this.repos.assets.countUsableAssets(record.id)
-    const defs = this.repos.stateDefs.listAll()
-    const configurableKeys = defs.filter((d) => d.configurable).map((d) => d.stateKey)
+    const defs = projectStateDefinitions(this.repos.stateDefs.listAll(), this.getMuse().getCapabilities())
+    const configurableKeys = defs.filter(isStateEffectiveConfigurable).map((d) => d.stateKey)
     const configuredStates = this.repos.slots.countConfiguredSlots(record.id, configurableKeys)
     const coverAsset = record.coverAssetId ? this.repos.assets.findById(record.coverAssetId) : null
     const coverUrl = coverAsset ? `/assets/${coverAsset.profileId}/${coverAsset.id}.${coverAsset.format}` : null
@@ -48,7 +52,7 @@ export class ProfileService {
     const record = this.requireRecord(profileId)
     const settings = this.repos.settings.findByProfileId(profileId)
     const profile = this.toDomain(record)
-    const stateDefs = this.repos.stateDefs.listAll()
+    const stateDefs = projectStateDefinitions(this.repos.stateDefs.listAll(), this.getMuse().getCapabilities())
     const slots = stateDefs.map((d) => this.repos.slots.buildSlot(profileId, d.stateKey))
     const assets = this.repos.assets.listUsableAssetsByProfile(profileId).map((a) => this.repos.assets.toDomain(a, ''))
     const candidates = this.repos.assets.listCandidatesByProfile(profileId)

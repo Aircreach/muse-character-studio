@@ -28,6 +28,7 @@
   .cap-item:hover { background: var(--bg-elevated); }
   .cap-label { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
   .cap-value { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .cap-reconcile { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface-card); }
   .notes-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--body-size); color: var(--ink-2); line-height: 1.65; }
 
 }

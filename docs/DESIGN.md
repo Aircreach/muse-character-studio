@@ -422,11 +422,11 @@ SQLite（server/data/studio.db，WAL 模式）
   需要这些的功能必须明确报错或返回带 warning 的空结果。
 - **包含**：`MuseDependentError`（错误前缀 `[MUSE_DEPENDENT]`，机器可读 code）、
   `generateAssetUnavailable()`、`clearAvatarUnavailable()`、
-  `runtimeAssetsUnavailable()`（返回 `{ baseImageUrl: null, baseSha256: null, stateFrames: {}, warning }`）、
-  `readLocalRuntimeBase()`（按顺序找 `client/src/assets/runtime/base.webp`、
-  `server/data/runtime-base.webp`，都没有时报错并提示已知副本位置
-  `~/workspace/reverse-test/v1-exact.webp`）、`RUNTIME_BASE_MD5`、
-  `RUNTIME_BASE_HINT`。
+  `runtimeAssetsUnavailable()`（返回空结构 + `missingStates` + `warning`）、
+  `readLocalRuntimeBase()`（按顺序找 `server/data/runtime-base.webp`、
+  `client/src/assets/runtime/base.webp`、`server/data/runtime-media/base.webp`，
+  都没有时报错并动态列出查找路径与恢复方式）、`RUNTIME_BASE_MD5`、
+  `RUNTIME_BASE_CANDIDATE_PATHS`、`RUNTIME_BASE_HINT`。
 - **依赖谁**：只依赖 Node 的 `fs` / `path` 与 Bun 的文件读取，不调任何外部服务。
 
 ### 3.4 启动器（`server/dev-full.ts`）
